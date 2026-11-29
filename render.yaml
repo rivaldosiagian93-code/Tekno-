@@ -3,11 +3,19 @@ services:
     name: agrimatch
     runtime: node
     plan: free
-    buildCommand: npm install
+    buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /healthz
     envVars:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: agrimatch-database
+          property: connectionString
+
+databases:
+  - name: agrimatch-database
+    databaseName: agrimatch
+    user: agrimatch
+    plan: free

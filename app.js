@@ -918,31 +918,31 @@ function saveState() {
         console.error("Tidak dapat menyimpan perubahan AgriMatch.", error);
         showToast("Perubahan hanya tersimpan sementara di sesi ini.");
     }
+}
 
-    async function loadAccountData() {
-        if (!currentUser) return;
-        try {
-            const [orderResult, messageResult, productResult] = await Promise.all([
-                apiRequest("/api/orders"),
-                apiRequest("/api/messages"),
-                apiRequest("/api/products")
-            ]);
-            orders = orderResult.orders;
-            messages = messageResult.messages;
-            if (productResult.products.length) {
-                products = productResult.products;
-                farmerListingIds = productResult.products
-                    .filter(product => product.sellerUserId === currentUser.id)
-                    .map(product => product.id);
-            }
-            renderHomeProducts();
-            renderCatalog();
-            renderDashboard();
-            renderOrders();
-            renderMessages();
-        } catch (error) {
-            console.error("Tidak dapat memuat data akun.", error);
+async function loadAccountData() {
+    if (!currentUser) return;
+    try {
+        const [orderResult, messageResult, productResult] = await Promise.all([
+            apiRequest("/api/orders"),
+            apiRequest("/api/messages"),
+            apiRequest("/api/products")
+        ]);
+        orders = orderResult.orders;
+        messages = messageResult.messages;
+        if (productResult.products.length) {
+            products = productResult.products;
+            farmerListingIds = productResult.products
+                .filter(product => product.sellerUserId === currentUser.id)
+                .map(product => product.id);
         }
+        renderHomeProducts();
+        renderCatalog();
+        renderDashboard();
+        renderOrders();
+        renderMessages();
+    } catch (error) {
+        console.error("Tidak dapat memuat data akun.", error);
     }
 }
 
