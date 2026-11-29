@@ -917,6 +917,32 @@ function saveState() {
         console.error("Tidak dapat menyimpan perubahan AgriMatch.", error);
         showToast("Perubahan hanya tersimpan sementara di sesi ini.");
     }
+
+    async function loadAccountData() {
+        if (!currentUser) return;
+        try {
+            const [orderResult, messageResult, productResult] = await Promise.all([
+                apiRequest("/api/orders"),
+                apiRequest("/api/messages"),
+                apiRequest("/api/products")
+            ]);
+            orders = orderResult.orders;
+            messages = messageResult.messages;
+            if (productResult.products.length) {
+                products = productResult.products;
+                farmerListingIds = productResult.products
+                    .filter(product => product.sellerUserId === currentUser.id)
+                    .map(product => product.id);
+            }
+            renderHomeProducts();
+            renderCatalog();
+            renderDashboard();
+            renderOrders();
+            renderMessages();
+        } catch (error) {
+            console.error("Tidak dapat memuat data akun.", error);
+        }
+    }
 }
 
 function productCard(product) {
@@ -1119,11 +1145,16 @@ document.addEventListener("click", event => {
     if (orderAction) {
         const order = orders.find(item => String(item.id) === orderAction.dataset.orderId);
         if (orderAction.dataset.orderAction === "complete" && order) {
-            order.status = "Selesai";
-            saveState();
-            renderOrders();
-            renderDashboard();
-            showToast("Pesanan ditandai selesai.");
+            apiRequest(`/api/orders/${encodeURIComponent(order.id)}/status`, {
+                method: "PUT",
+                body: JSON.stringify({ status: "Selesai" })
+            }).then(() => {
+                order.status = "Selesai";
+                saveState();
+                renderOrders();
+                renderDashboard();
+                showToast("Pesanan ditandai selesai.");
+            }).catch(error => showToast(error.message));
         } else if (orderAction.dataset.orderAction === "reorder" && order) {
             openProduct(order.productId);
         } else if (orderAction.dataset.orderAction === "report") {
@@ -1225,12 +1256,27 @@ document.getElementById("order-form").addEventListener("submit", event => {
         buyer: currentUser.business || currentUser.name,
         createdAt: new Date().toISOString()
     };
-    orders.unshift(order);
-    saveState();
-    renderOrders();
-    renderDashboard();
-    showToast("Permintaan pesanan berhasil dicatat.");
-    showPage("orders");
+    apiRequest("/api/orders", {
+        method: "POST",
+        body: JSON.stringify({
+            id: order.id,
+            productId: currentProduct.sellerUserId ? order.productId : null,
+            product: order.product,
+            seller: order.seller,
+            quantity: order.quantity,
+            unit: order.unit,
+            price: order.price,
+            date: order.date,
+            sellerUserId: currentProduct.sellerUserId
+        })
+    }).then(() => {
+        orders.unshift(order);
+        saveState();
+        renderOrders();
+        renderDashboard();
+        showToast("Permintaan pesanan berhasil dicatat.");
+        showPage("orders");
+    }).catch(error => showToast(error.message));
 });
 
 document.getElementById("chat-form").addEventListener("submit", event => {
@@ -1241,10 +1287,15 @@ document.getElementById("chat-form").addEventListener("submit", event => {
         return;
     }
     const form = new FormData(event.currentTarget);
-    messages.push({ text: String(form.get("message")).trim(), createdAt: new Date().toISOString() });
-    saveState();
-    renderMessages();
-    event.currentTarget.reset();
+    apiRequest("/api/messages", {
+        method: "POST",
+        body: JSON.stringify({ text: String(form.get("message")).trim() })
+    }).then(result => {
+        messages.push(result.message);
+        saveState();
+        renderMessages();
+        event.currentTarget.reset();
+    }).catch(error => showToast(error.message));
 });
 
 document.getElementById("toggle-listing").addEventListener("click", event => {
@@ -1277,20 +1328,33 @@ document.getElementById("listing-form").addEventListener("submit", event => {
         description: "Hasil panen lokal dari Kelompok Tani Balige."
     };
     if (editingProductId !== null) {
-        const product = products.find(item => item.id === editingProductId);
-        Object.assign(product, fields);
-        showToast("Informasi produk berhasil diperbarui.");
+        apiRequest(`/api/products/${editingProductId}`, {
+            method: "PUT",
+            body: JSON.stringify(fields)
+        }).then(result => {
+            const index = products.findIndex(item => item.id === editingProductId);
+            if (index >= 0) products[index] = result.product;
+            editingProductId = null;
+            saveState();
+            renderHomeProducts();
+            renderCatalog();
+            renderDashboard();
+            showToast("Informasi produk berhasil diperbarui.");
+        }).catch(error => showToast(error.message));
     } else {
-        const newListing = { id: Date.now(), ...fields };
-        products.push(newListing);
-        farmerListingIds.push(newListing.id);
-        showToast("Produk berhasil ditambahkan ke katalog.");
+        apiRequest("/api/products", {
+            method: "POST",
+            body: JSON.stringify(fields)
+        }).then(result => {
+            products.unshift(result.product);
+            farmerListingIds.push(result.product.id);
+            saveState();
+            renderHomeProducts();
+            renderCatalog();
+            renderDashboard();
+            showToast("Produk berhasil ditambahkan ke katalog.");
+        }).catch(error => showToast(error.message));
     }
-    saveState();
-    editingProductId = null;
-    renderHomeProducts();
-    renderCatalog();
-    renderDashboard();
     event.currentTarget.reset();
     document.getElementById("listing-form-card").classList.add("hidden");
     document.getElementById("listing-form-title").textContent = "Tambah hasil panen";
@@ -1318,6 +1382,7 @@ document.getElementById("register-form").addEventListener("submit", async event 
         });
         currentUser = result.user;
         refreshAuthUI();
+        loadAccountData();
         formElement.reset();
         showToast("Akun berhasil dibuat. Selamat datang di AgriMatch!");
         showPage(currentUser.role === "supplier" ? "dashboard" : "catalog");
@@ -1341,6 +1406,7 @@ document.getElementById("login-form").addEventListener("submit", async event => 
         });
         currentUser = result.user;
         refreshAuthUI();
+        loadAccountData();
         formElement.reset();
         showToast("Anda berhasil masuk.");
         showPage(currentUser.role === "supplier" ? "dashboard" : "catalog");
@@ -1373,6 +1439,35 @@ renderMessages();
     } catch (error) {
         console.error("Tidak dapat memeriksa sesi akun.", error);
         showToast("Layanan akun belum terhubung. Katalog tetap dapat dibuka.");
+    }
+    try {
+        const result = await apiRequest("/api/products");
+        if (result.products.length) {
+            products = result.products;
+            farmerListingIds = result.products
+                .filter(product => currentUser && product.sellerUserId === currentUser.id)
+                .map(product => product.id);
+            renderHomeProducts();
+            renderCatalog();
+            renderDashboard();
+        }
+    } catch (error) {
+        console.error("Tidak dapat memuat katalog database.", error);
+    }
+    if (currentUser) {
+        try {
+            const [orderResult, messageResult] = await Promise.all([
+                apiRequest("/api/orders"),
+                apiRequest("/api/messages")
+            ]);
+            orders = orderResult.orders;
+            messages = messageResult.messages;
+            renderOrders();
+            renderDashboard();
+            renderMessages();
+        } catch (error) {
+            console.error("Tidak dapat memuat data pengguna.", error);
+        }
     }
     refreshAuthUI();
     const initialPage = location.hash.slice(1);

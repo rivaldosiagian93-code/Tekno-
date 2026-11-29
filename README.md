@@ -14,7 +14,7 @@ npm start
 
 Buka `http://127.0.0.1:8000`.
 
-Tabel akun dan sesi dibuat otomatis saat server dimulai. Jangan masukkan connection string ke Git; gunakan environment variable. Form daftar membuat akun pembeli atau pemasok, dan login menggunakan email serta kata sandi. Kata sandi disimpan sebagai hash scrypt, bukan teks biasa; sesi menggunakan cookie HttpOnly dengan masa berlaku tujuh hari.
+Tabel akun, sesi, katalog, pesanan, dan pesan dibuat otomatis saat server dimulai. Jangan masukkan connection string ke Git; gunakan environment variable. Form daftar membuat akun pembeli atau pemasok, dan login menggunakan email serta kata sandi. Kata sandi disimpan sebagai hash scrypt, bukan teks biasa; sesi menggunakan cookie HttpOnly dengan masa berlaku tujuh hari.
 
 ## Fitur
 
@@ -23,7 +23,7 @@ Tabel akun dan sesi dibuat otomatis saat server dimulai. Jangan masukkan connect
 - Detail produk serta formulir permintaan pasokan.
 - Pendaftaran dan login akun pembeli/pemasok tersimpan di PostgreSQL.
 - Katalog dapat dibuka tanpa akun; halaman pesanan memerlukan login dan dasbor memerlukan akun pemasok.
-- Data produk, pesanan, dan pesan masih berupa demo yang disimpan di `localStorage` browser; belum dibagikan antar pengguna.
+- Produk, pesanan, dan pesan disimpan di PostgreSQL dan dibagikan antar akun sesuai hak akses.
 
 UI dan interaksi ada di `app.js`; API akun dan server ada di `server.js`; koneksi, skema, dan operasi database ada di `database.js`. Endpoint `/healthz` juga memeriksa koneksi database.
 

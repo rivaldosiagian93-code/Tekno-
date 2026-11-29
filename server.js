@@ -8,7 +8,15 @@ const {
     verifyUser,
     createSession,
     findSession,
-    deleteSession
+    deleteSession,
+    listProducts,
+    createProduct,
+    updateProduct,
+    listOrders,
+    createOrder,
+    updateOrderStatus,
+    listMessages,
+    createMessage
 } = require("./database");
 
 const host = process.env.HOST || "0.0.0.0";
@@ -118,6 +126,120 @@ async function handleApi(request, response, pathname) {
         if (pathname === "/api/logout" && request.method === "POST") {
             await deleteSession(getSessionToken(request));
             sendJson(response, 200, { ok: true }, { "Set-Cookie": sessionCookie("", 0) });
+            return true;
+        }
+
+        if (pathname === "/api/products" && request.method === "GET") {
+            sendJson(response, 200, { products: await listProducts() });
+            return true;
+        }
+
+        if (pathname === "/api/products" && request.method === "POST") {
+            const user = await findSession(getSessionToken(request));
+            if (!user || user.role !== "supplier") throw new HttpError(403, "Masuk dengan akun pemasok untuk menambah produk.");
+            const body = await readJsonBody(request);
+            const price = Number(body.price);
+            const stock = Number(body.stock);
+            if (!Number.isFinite(price) || price < 0 || !Number.isFinite(stock) || stock < 0) {
+                throw new HttpError(400, "Harga dan stok harus berupa angka yang valid.");
+            }
+            const product = await createProduct({
+                name: requiredText(body.name, "Nama produk", 120),
+                category: requiredText(body.category, "Kategori", 60),
+                location: "Kabupaten Toba",
+                area: requiredText(body.area, "Lokasi", 120),
+                seller: user.business || user.name,
+                sellerUserId: user.id,
+                price,
+                stock,
+                unit: "kg",
+                availableOn: body.availableOn,
+                image: typeof body.image === "string" ? body.image : null,
+                description: typeof body.description === "string" ? body.description : ""
+            });
+            sendJson(response, 201, { product });
+            return true;
+        }
+
+        if (/^\/api\/products\/\d+$/.test(pathname) && request.method === "PUT") {
+            const user = await findSession(getSessionToken(request));
+            if (!user || user.role !== "supplier") throw new HttpError(403, "Masuk dengan akun pemasok untuk mengubah produk.");
+            const body = await readJsonBody(request);
+            const price = Number(body.price);
+            const stock = Number(body.stock);
+            if (!Number.isFinite(price) || price < 0 || !Number.isFinite(stock) || stock < 0) {
+                throw new HttpError(400, "Harga dan stok harus berupa angka yang valid.");
+            }
+            const product = await updateProduct(Number(pathname.split("/").pop()), user.id, {
+                name: requiredText(body.name, "Nama produk", 120),
+                category: requiredText(body.category, "Kategori", 60),
+                location: "Kabupaten Toba",
+                area: requiredText(body.area, "Lokasi", 120),
+                price,
+                stock,
+                unit: "kg",
+                availableOn: body.availableOn,
+                image: typeof body.image === "string" ? body.image : null,
+                description: typeof body.description === "string" ? body.description : ""
+            });
+            if (!product) throw new HttpError(404, "Produk tidak ditemukan atau bukan milik akun ini.");
+            sendJson(response, 200, { product });
+            return true;
+        }
+
+        if (pathname === "/api/orders" && ["GET", "POST"].includes(request.method)) {
+            const user = await findSession(getSessionToken(request));
+            if (!user) throw new HttpError(401, "Masuk untuk mengakses pesanan.");
+            if (request.method === "GET") {
+                sendJson(response, 200, { orders: await listOrders(user) });
+                return true;
+            }
+            const body = await readJsonBody(request);
+            const quantity = Number(body.quantity);
+            const price = Number(body.price);
+            if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(price) || price < 0) {
+                throw new HttpError(400, "Data pesanan tidak valid.");
+            }
+            await createOrder({
+                id: requiredText(body.id, "ID pesanan", 40),
+                productId: body.productId ? Number(body.productId) : null,
+                product: requiredText(body.product, "Nama produk", 120),
+                seller: requiredText(body.seller, "Nama pemasok", 120),
+                quantity,
+                unit: requiredText(body.unit, "Satuan", 20),
+                price,
+                total: quantity * price,
+                status: "Menunggu konfirmasi",
+                date: requiredText(body.date, "Tanggal", 40),
+                buyer: user.business || user.name,
+                buyerUserId: user.id,
+                sellerUserId: body.sellerUserId ? String(body.sellerUserId) : null
+            });
+            sendJson(response, 201, { ok: true });
+            return true;
+        }
+
+        if (/^\/api\/orders\/.+\/status$/.test(pathname) && request.method === "PUT") {
+            const user = await findSession(getSessionToken(request));
+            if (!user || user.role !== "supplier") throw new HttpError(403, "Hanya pemasok yang dapat mengubah pesanan.");
+            const body = await readJsonBody(request);
+            const id = pathname.split("/")[3];
+            const updated = await updateOrderStatus(id, user.id, requiredText(body.status, "Status", 40));
+            if (!updated) throw new HttpError(404, "Pesanan tidak ditemukan.");
+            sendJson(response, 200, { ok: true });
+            return true;
+        }
+
+        if (pathname === "/api/messages" && ["GET", "POST"].includes(request.method)) {
+            const user = await findSession(getSessionToken(request));
+            if (!user) throw new HttpError(401, "Masuk untuk mengakses pesan.");
+            if (request.method === "GET") {
+                sendJson(response, 200, { messages: await listMessages(user.id) });
+                return true;
+            }
+            const body = await readJsonBody(request);
+            const message = await createMessage(user.id, requiredText(body.text, "Pesan", 2000));
+            sendJson(response, 201, { message });
             return true;
         }
 

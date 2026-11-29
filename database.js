@@ -42,6 +42,64 @@ async function initializeDatabase() {
         )
     `);
     await pool.query("CREATE INDEX IF NOT EXISTS sessions_expires_at_idx ON sessions (expires_at)");
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS products (
+            id BIGSERIAL PRIMARY KEY,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            location TEXT NOT NULL,
+            area TEXT NOT NULL,
+            seller TEXT NOT NULL,
+            seller_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+            price NUMERIC NOT NULL,
+            stock NUMERIC NOT NULL,
+            unit TEXT NOT NULL,
+            available_on DATE,
+            image TEXT,
+            description TEXT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS orders (
+            id TEXT PRIMARY KEY,
+            product_id BIGINT REFERENCES products(id) ON DELETE SET NULL,
+            product TEXT NOT NULL,
+            seller TEXT NOT NULL,
+            quantity NUMERIC NOT NULL,
+            unit TEXT NOT NULL,
+            price NUMERIC NOT NULL,
+            total NUMERIC NOT NULL,
+            status TEXT NOT NULL,
+            date TEXT NOT NULL,
+            buyer TEXT NOT NULL,
+            buyer_user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            seller_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS messages (
+            id BIGSERIAL PRIMARY KEY,
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            text TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    const productCount = await pool.query("SELECT COUNT(*)::INTEGER AS count FROM products");
+    if (productCount.rows[0].count === 0) {
+        await pool.query(`
+            INSERT INTO products
+            (name, category, location, area, seller, price, stock, unit, available_on, image, description)
+            VALUES
+            ('Cabai keriting merah','Bumbu','Kabupaten Toba','Balige','Kelompok Tani Balige',38000,120,'kg','2026-11-24','https://images.unsplash.com/photo-1588252303782-cb80119abd6d?auto=format&fit=crop&w=850&q=80','Cabai keriting merah segar dari petani Balige.'),
+            ('Bawang merah','Bumbu','Kabupaten Toba','Laguboti','Tani Sejahtera',32000,200,'kg','2026-11-25','https://images.unsplash.com/photo-1508747703725-719777637510?auto=format&fit=crop&w=850&q=80','Bawang merah lokal pilihan.'),
+            ('Tomat segar','Sayuran','Kabupaten Toba','Porsea','Kebun Lestari',12000,150,'kg','2026-11-26','https://images.unsplash.com/photo-1546094096-0df4bcaaa337?auto=format&fit=crop&w=850&q=80','Tomat segar dari kebun lokal.'),
+            ('Sayuran segar','Sayuran','Kabupaten Toba','Siantar Narumonda','Koperasi Tani Narumonda',8000,80,'kg','2026-11-26','https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=850&q=80','Aneka sayuran hijau lokal.'),
+            ('Cabai keriting merah','Bumbu','Kabupaten Toba','Laguboti','Tani Sejahtera',39000,85,'kg','2026-11-24','https://images.unsplash.com/photo-1588252303782-cb80119abd6d?auto=format&fit=crop&w=850&q=80','Cabai keriting merah segar.'),
+            ('Cabai keriting merah','Bumbu','Kabupaten Toba','Porsea','Kebun Lestari',40000,60,'kg','2026-11-25','https://images.unsplash.com/photo-1588252303782-cb80119abd6d?auto=format&fit=crop&w=850&q=80','Cabai keriting lokal.')
+        `);
+    }
 }
 
 function publicUser(row) {
@@ -110,6 +168,107 @@ async function deleteSession(token) {
     await pool.query("DELETE FROM sessions WHERE token_hash = $1", [hashToken(token)]);
 }
 
+function publicProduct(row) {
+    const availableOn = row.available_on
+        ? (typeof row.available_on === "string" ? row.available_on.slice(0, 10) : row.available_on.toISOString().slice(0, 10))
+        : null;
+    return {
+        id: Number(row.id),
+        name: row.name,
+        category: row.category,
+        location: row.location,
+        area: row.area,
+        seller: row.seller,
+        sellerUserId: row.seller_user_id ? String(row.seller_user_id) : null,
+        price: Number(row.price),
+        stock: Number(row.stock),
+        unit: row.unit,
+        availableOn,
+        image: row.image,
+        description: row.description
+    };
+}
+
+async function listProducts() {
+    const result = await pool.query("SELECT * FROM products ORDER BY created_at DESC");
+    return result.rows.map(publicProduct);
+}
+
+async function createProduct({ name, category, location, area, seller, sellerUserId, price, stock, unit, availableOn, image, description }) {
+    const result = await pool.query(
+        `INSERT INTO products
+         (name, category, location, area, seller, seller_user_id, price, stock, unit, available_on, image, description)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+         RETURNING *`,
+        [name, category, location, area, seller, sellerUserId, price, stock, unit, availableOn, image, description]
+    );
+    return publicProduct(result.rows[0]);
+}
+
+async function updateProduct(id, sellerUserId, fields) {
+    const result = await pool.query(
+        `UPDATE products SET name=$2, category=$3, location=$4, area=$5, price=$6, stock=$7,
+         unit=$8, available_on=$9, image=$10, description=$11
+         WHERE id=$1 AND seller_user_id=$12 RETURNING *`,
+        [id, fields.name, fields.category, fields.location, fields.area, fields.price, fields.stock,
+         fields.unit, fields.availableOn, fields.image, fields.description, sellerUserId]
+    );
+    return result.rows[0] ? publicProduct(result.rows[0]) : null;
+}
+
+async function listOrders(user) {
+    const query = user.role === "supplier"
+        ? "SELECT * FROM orders WHERE seller_user_id=$1 ORDER BY created_at DESC"
+        : "SELECT * FROM orders WHERE buyer_user_id=$1 ORDER BY created_at DESC";
+    const result = await pool.query(query, [user.id]);
+    return result.rows.map(row => ({
+        id: row.id,
+        productId: row.product_id ? Number(row.product_id) : null,
+        product: row.product,
+        seller: row.seller,
+        quantity: Number(row.quantity),
+        unit: row.unit,
+        price: Number(row.price),
+        total: Number(row.total),
+        status: row.status,
+        date: row.date,
+        buyer: row.buyer
+    }));
+}
+
+async function createOrder({ id, productId, product, seller, quantity, unit, price, total, status, date, buyer, buyerUserId, sellerUserId }) {
+    await pool.query(
+        `INSERT INTO orders
+         (id, product_id, product, seller, quantity, unit, price, total, status, date, buyer, buyer_user_id, seller_user_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        [id, productId, product, seller, quantity, unit, price, total, status, date, buyer, buyerUserId, sellerUserId]
+    );
+}
+
+async function updateOrderStatus(id, sellerUserId, status) {
+    const result = await pool.query(
+        "UPDATE orders SET status=$3 WHERE id=$1 AND seller_user_id=$2",
+        [id, sellerUserId, status]
+    );
+    return result.rowCount > 0;
+}
+
+async function listMessages(userId) {
+    const result = await pool.query(
+        "SELECT text, created_at FROM messages WHERE user_id=$1 ORDER BY created_at ASC",
+        [userId]
+    );
+    return result.rows.map(row => ({ text: row.text, createdAt: row.created_at.toISOString() }));
+}
+
+async function createMessage(userId, text) {
+    const result = await pool.query(
+        "INSERT INTO messages (user_id, text) VALUES ($1,$2) RETURNING text, created_at",
+        [userId, text]
+    );
+    return { text: result.rows[0].text, createdAt: result.rows[0].created_at.toISOString() };
+}
+
 module.exports = {
     pool,
     initializeDatabase,
@@ -117,5 +276,13 @@ module.exports = {
     verifyUser,
     createSession,
     findSession,
-    deleteSession
+    deleteSession,
+    listProducts,
+    createProduct,
+    updateProduct,
+    listOrders,
+    createOrder,
+    updateOrderStatus,
+    listMessages,
+    createMessage
 };
