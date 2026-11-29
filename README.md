@@ -35,4 +35,6 @@ UI dan interaksi ada di `app.js`; API akun dan server ada di `server.js`; koneks
 
 ## Deploy ke Render
 
-`render.yaml` menyiapkan web service gratis dan meminta `DATABASE_URL` saat Blueprint dibuat. Buat database PostgreSQL di penyedia pilihan Anda, lalu masukkan connection string-nya pada pengaturan environment Render. Push perubahan ke GitHub, hubungkan repository ke Render, lalu buat Blueprint dari `render.yaml`. Setelah deploy berhasil, Render memberikan URL publik `*.onrender.com` yang bisa dibuka orang lain tanpa akun untuk melihat katalog. Paket gratis dapat tidur saat idle, sehingga akses pertama setelah idle mungkin perlu menunggu service menyala.
+`render.yaml` menyiapkan web service dan PostgreSQL gratis, lalu menghubungkan `DATABASE_URL` secara otomatis. Di Render, hubungkan repository `rivaldosiagian93-code/Tekno-` dan buat Blueprint dari `render.yaml`. Setelah deploy berhasil, gunakan URL `*.onrender.com` sebagai situs utama: halaman dan API berada pada origin yang sama, sehingga login dan cookie sesi dapat bekerja.
+
+Paket gratis Render memiliki batasan: web service dapat tidur saat tidak aktif dan PostgreSQL gratis memiliki masa berlaku/batas paket. Ini cocok untuk uji coba, bukan jaminan layanan 24/7 atau penyimpanan permanen. Periksa kebijakan dan masa berlaku yang ditampilkan Render sebelum mengandalkan data produksi. GitHub Pages hanya menerbitkan versi statis; fitur akun dan database tersedia di URL Render.
