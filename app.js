@@ -884,16 +884,268 @@ function showToast(message) {
     toastTimer = setTimeout(() => toast.classList.add("hidden"), 3600);
 }
 
-async function apiRequest(endpoint, options = {}) {
-    const apiBase = String(window.__AGRIMATCH_API_BASE__ || "").replace(/\/$/, "");
-    const response = await fetch(`${apiBase}${endpoint}`, {
-        credentials: "same-origin",
-        ...options,
-        headers: {
-            ...(options.body ? { "Content-Type": "application/json" } : {}),
-            ...options.headers
+let supabaseClientPromise;
+
+async function getSupabaseClient() {
+    const url = String(window.__AGRIMATCH_SUPABASE_URL__ || "").trim();
+    const key = String(window.__AGRIMATCH_SUPABASE_ANON_KEY__ || "").trim();
+    if (!url || !key) {
+        throw new Error("Database AgriMatch belum dikonfigurasi. Hubungi administrator situs.");
+    }
+
+    if (!supabaseClientPromise) {
+        supabaseClientPromise = import("https://esm.sh/@supabase/supabase-js@2")
+            .then(({ createClient }) => createClient(url, key))
+            .catch(error => {
+                supabaseClientPromise = null;
+                throw error;
+            });
+    }
+    return supabaseClientPromise;
+}
+
+function throwSupabaseError(error) {
+    if (error) throw new Error(error.message || "Permintaan database tidak berhasil.");
+}
+
+async function getSupabaseProfile(client, userId) {
+    const { data, error } = await client
+        .from("profiles")
+        .select("id, name, business, phone, email, role")
+        .eq("id", userId)
+        .single();
+    throwSupabaseError(error);
+    return data;
+}
+
+async function getSupabaseAccount(client) {
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    throwSupabaseError(sessionError);
+    if (!sessionData.session) return null;
+    return getSupabaseProfile(client, sessionData.session.user.id);
+}
+
+async function supabaseApiRequest(endpoint, options) {
+    const client = await getSupabaseClient();
+    const method = options.method || "GET";
+    const body = options.body ? JSON.parse(options.body) : {};
+
+    if (endpoint === "/api/me" && method === "GET") {
+        return { user: await getSupabaseAccount(client) };
+    }
+
+    if (endpoint === "/api/register" && method === "POST") {
+        const { data, error } = await client.auth.signUp({
+            email: String(body.email || "").trim().toLowerCase(),
+            password: body.password,
+            options: {
+                data: {
+                    name: body.name,
+                    business: body.business,
+                    phone: body.phone,
+                    role: body.role
+                }
+            }
+        });
+        throwSupabaseError(error);
+        if (!data.session) return { user: null, requiresEmailConfirmation: true };
+        return { user: await getSupabaseProfile(client, data.user.id) };
+    }
+
+    if (endpoint === "/api/login" && method === "POST") {
+        const { data, error } = await client.auth.signInWithPassword({
+            email: String(body.email || "").trim().toLowerCase(),
+            password: body.password
+        });
+        throwSupabaseError(error);
+        return { user: await getSupabaseProfile(client, data.user.id) };
+    }
+
+    if (endpoint === "/api/logout" && method === "POST") {
+        const { error } = await client.auth.signOut();
+        throwSupabaseError(error);
+        return { ok: true };
+    }
+
+    if (endpoint === "/api/products" && method === "GET") {
+        const { data, error } = await client
+            .from("products")
+            .select("*")
+            .order("created_at", { ascending: false });
+        throwSupabaseError(error);
+        return { products: data };
+    }
+
+    if (endpoint === "/api/products" && method === "POST") {
+        const profile = await getSupabaseAccount(client);
+        if (!profile || profile.role !== "supplier") throw new Error("Masuk dengan akun pemasok untuk menambah produk.");
+        const price = Number(body.price);
+        const stock = Number(body.stock);
+        if (!Number.isFinite(price) || price < 0 || !Number.isFinite(stock) || stock < 0) {
+            throw new Error("Harga dan stok harus berupa angka yang valid.");
         }
-    });
+        const { data, error } = await client.from("products").insert({
+            name: body.name,
+            category: body.category,
+            location: "Kabupaten Toba",
+            area: body.area,
+            seller: profile.business || profile.name,
+            seller_user_id: profile.id,
+            price,
+            stock,
+            unit: "kg",
+            available_on: body.availableOn || null,
+            image: body.image || null,
+            description: body.description || ""
+        }).select("*").single();
+        throwSupabaseError(error);
+        return { product: data };
+    }
+
+    const productMatch = endpoint.match(/^\/api\/products\/(\d+)$/);
+    if (productMatch && method === "PUT") {
+        const profile = await getSupabaseAccount(client);
+        if (!profile || profile.role !== "supplier") throw new Error("Masuk dengan akun pemasok untuk mengubah produk.");
+        const price = Number(body.price);
+        const stock = Number(body.stock);
+        if (!Number.isFinite(price) || price < 0 || !Number.isFinite(stock) || stock < 0) {
+            throw new Error("Harga dan stok harus berupa angka yang valid.");
+        }
+        const { data, error } = await client.from("products").update({
+            name: body.name,
+            category: body.category,
+            location: "Kabupaten Toba",
+            area: body.area,
+            price,
+            stock,
+            unit: "kg",
+            available_on: body.availableOn || null,
+            image: body.image || null,
+            description: body.description || ""
+        }).eq("id", Number(productMatch[1]))
+            .eq("seller_user_id", profile.id)
+            .select("*")
+            .maybeSingle();
+        throwSupabaseError(error);
+        if (!data) throw new Error("Produk tidak ditemukan atau bukan milik akun ini.");
+        return { product: data };
+    }
+
+    if (endpoint === "/api/orders" && method === "GET") {
+        const profile = await getSupabaseAccount(client);
+        if (!profile) throw new Error("Masuk untuk mengakses pesanan.");
+        const ownerColumn = profile.role === "supplier" ? "seller_user_id" : "buyer_user_id";
+        const { data, error } = await client.from("orders")
+            .select("*")
+            .eq(ownerColumn, profile.id)
+            .order("created_at", { ascending: false });
+        throwSupabaseError(error);
+        return { orders: data.map(order => ({
+            ...order,
+            productId: order.product_id,
+            quantity: Number(order.quantity),
+            price: Number(order.price),
+            total: Number(order.total)
+        })) };
+    }
+
+    if (endpoint === "/api/orders" && method === "POST") {
+        const profile = await getSupabaseAccount(client);
+        if (!profile || profile.role !== "buyer") throw new Error("Masuk dengan akun pembeli untuk membuat pesanan.");
+        const quantity = Number(body.quantity);
+        const price = Number(body.price);
+        if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(price) || price < 0) {
+            throw new Error("Data pesanan tidak valid.");
+        }
+        const { error } = await client.from("orders").insert({
+            id: body.id,
+            product_id: body.productId || null,
+            product: body.product,
+            seller: body.seller,
+            quantity,
+            unit: body.unit,
+            price,
+            total: quantity * price,
+            status: "Menunggu konfirmasi",
+            date: body.date,
+            buyer: profile.business || profile.name,
+            buyer_user_id: profile.id,
+            seller_user_id: body.sellerUserId || null
+        });
+        throwSupabaseError(error);
+        return { ok: true };
+    }
+
+    const orderMatch = endpoint.match(/^\/api\/orders\/([^/]+)\/status$/);
+    if (orderMatch && method === "PUT") {
+        const profile = await getSupabaseAccount(client);
+        if (!profile || profile.role !== "supplier") throw new Error("Hanya pemasok yang dapat mengubah pesanan.");
+        const { data, error } = await client.from("orders")
+            .update({ status: body.status })
+            .eq("id", decodeURIComponent(orderMatch[1]))
+            .eq("seller_user_id", profile.id)
+            .select("id")
+            .maybeSingle();
+        throwSupabaseError(error);
+        if (!data) throw new Error("Pesanan tidak ditemukan.");
+        return { ok: true };
+    }
+
+    if (endpoint === "/api/messages" && method === "GET") {
+        const profile = await getSupabaseAccount(client);
+        if (!profile) throw new Error("Masuk untuk mengakses pesan.");
+        const { data, error } = await client.from("messages")
+            .select("text, created_at")
+            .eq("user_id", profile.id)
+            .order("created_at", { ascending: true });
+        throwSupabaseError(error);
+        return { messages: data.map(message => ({ text: message.text, createdAt: message.created_at })) };
+    }
+
+    if (endpoint === "/api/messages" && method === "POST") {
+        const profile = await getSupabaseAccount(client);
+        if (!profile) throw new Error("Masuk untuk mengakses pesan.");
+        const { data, error } = await client.from("messages")
+            .insert({ user_id: profile.id, text: body.text })
+            .select("text, created_at")
+            .single();
+        throwSupabaseError(error);
+        return { message: { text: data.text, createdAt: data.created_at } };
+    }
+
+    throw new Error("Endpoint AgriMatch tidak ditemukan.");
+}
+
+async function apiRequest(endpoint, options = {}) {
+    const supabaseUrl = String(window.__AGRIMATCH_SUPABASE_URL__ || "").trim();
+    const supabaseKey = String(window.__AGRIMATCH_SUPABASE_ANON_KEY__ || "").trim();
+    if (supabaseUrl || supabaseKey) {
+        if (!supabaseUrl || !supabaseKey) throw new Error("Konfigurasi database AgriMatch belum lengkap.");
+        return supabaseApiRequest(endpoint, options);
+    }
+    if (window.location.hostname.endsWith(".github.io")) {
+        throw new Error("Database AgriMatch belum dikonfigurasi. Hubungi administrator situs.");
+    }
+
+    const apiBase = String(window.__AGRIMATCH_API_BASE__ || "").replace(/\/$/, "");
+    let response;
+    try {
+        response = await fetch(`${apiBase}${endpoint}`, {
+            credentials: "same-origin",
+            ...options,
+            headers: {
+                ...(options.body ? { "Content-Type": "application/json" } : {}),
+                ...options.headers
+            }
+        });
+    } catch {
+        throw new Error("Tidak dapat menghubungi server AgriMatch. Periksa koneksi atau pastikan backend API sudah aktif.");
+    }
+
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().includes("application/json")) {
+        throw new Error("Server API AgriMatch tidak tersedia atau mengirim respons yang tidak valid.");
+    }
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Permintaan tidak berhasil.");
     return result;
@@ -1381,6 +1633,12 @@ document.getElementById("register-form").addEventListener("submit", async event 
                 role: registerRole
             })
         });
+        if (result.requiresEmailConfirmation) {
+            formElement.reset();
+            showToast("Pendaftaran berhasil. Buka email Anda untuk mengonfirmasi akun sebelum masuk.");
+            return;
+        }
+        if (!result.user) throw new Error("Akun dibuat, tetapi sesi belum tersedia. Silakan masuk.");
         currentUser = result.user;
         refreshAuthUI();
         loadAccountData();

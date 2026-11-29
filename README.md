@@ -33,8 +33,10 @@ Tabel akun, sesi, katalog, pesanan, dan pesan dibuat otomatis saat server dimula
 
 UI dan interaksi ada di `app.js`; API akun dan server ada di `server.js`; koneksi, skema, dan operasi database ada di `database.js`. Endpoint `/healthz` juga memeriksa koneksi database.
 
-## Deploy ke Render
+## Deploy ke GitHub Pages dan Supabase
 
-`render.yaml` menyiapkan web service dan PostgreSQL gratis, lalu menghubungkan `DATABASE_URL` secara otomatis. Di Render, hubungkan repository `rivaldosiagian93-code/Tekno-` dan buat Blueprint dari `render.yaml`. Setelah deploy berhasil, gunakan URL `*.onrender.com` sebagai situs utama: halaman dan API berada pada origin yang sama, sehingga login dan cookie sesi dapat bekerja.
+GitHub Pages menyajikan antarmuka statis, sedangkan Supabase menyediakan PostgreSQL, autentikasi, dan API data. Buat proyek Supabase Free, lalu jalankan `supabase/migrations/0001_init.sql` satu kali melalui SQL Editor Supabase.
 
-Paket gratis Render memiliki batasan: web service dapat tidur saat tidak aktif dan PostgreSQL gratis memiliki masa berlaku/batas paket. Ini cocok untuk uji coba, bukan jaminan layanan 24/7 atau penyimpanan permanen. Periksa kebijakan dan masa berlaku yang ditampilkan Render sebelum mengandalkan data produksi. GitHub Pages hanya menerbitkan versi statis; fitur akun dan database tersedia di URL Render.
+Di `index.html`, isi `window.__AGRIMATCH_SUPABASE_URL__` dan `window.__AGRIMATCH_SUPABASE_ANON_KEY__` dari Project Settings → API. Publishable/anon key memang digunakan di browser; jangan pernah memasukkan `service_role` key. Kebijakan Row Level Security pada migrasi membatasi akses data pengguna.
+
+Setelah perubahan dipush ke branch `main`, GitHub Actions menerbitkan situs. Supabase Free mencakup database 500 MB dan dapat menjeda proyek setelah seminggu tidak aktif; batas ini tidak menjamin ketersediaan 24/7 atau penyimpanan produksi jangka panjang.
