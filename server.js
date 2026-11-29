@@ -260,6 +260,20 @@ async function handleApi(request, response, pathname) {
 }
 
 const server = http.createServer(async (request, response) => {
+    const allowedOrigin = process.env.FRONTEND_ORIGIN;
+    if (allowedOrigin && request.headers.origin === allowedOrigin) {
+        response.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+        response.setHeader("Access-Control-Allow-Credentials", "true");
+        response.setHeader("Vary", "Origin");
+    }
+    if (request.method === "OPTIONS") {
+        response.writeHead(204, {
+            "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type"
+        });
+        response.end();
+        return;
+    }
     const pathname = new URL(request.url, `http://${host}`).pathname;
     if (await handleApi(request, response, pathname)) return;
 

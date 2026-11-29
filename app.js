@@ -885,7 +885,8 @@ function showToast(message) {
 }
 
 async function apiRequest(endpoint, options = {}) {
-    const response = await fetch(endpoint, {
+    const apiBase = String(window.__AGRIMATCH_API_BASE__ || "").replace(/\/$/, "");
+    const response = await fetch(`${apiBase}${endpoint}`, {
         credentials: "same-origin",
         ...options,
         headers: {

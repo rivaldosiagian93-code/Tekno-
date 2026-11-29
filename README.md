@@ -1,5 +1,11 @@
 # AgriMatch
 
+## GitHub Pages
+
+Versi antarmuka statis diterapkan otomatis ke GitHub Pages dari branch `main` melalui GitHub Actions. Setelah deployment aktif, URL publik memakai format:
+
+`https://rivaldosiagian93-code.github.io/Tekno-/`
+
 Website katalog hasil panen lokal dengan antarmuka responsif. Struktur halaman dan styling dibangun oleh JavaScript; tidak ada berkas `.html` di proyek.
 
 ## Menjalankan
