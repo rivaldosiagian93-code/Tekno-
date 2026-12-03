@@ -393,7 +393,9 @@ const css = `
     .button-soft:hover { color: white; background: var(--green-700); }
     .chat-panel { padding: 16px; border: 1px solid var(--line); border-radius: 9px; background: white; }
     .chat-panel h3 { font-size: 14px; }
-    .chat-bubble { margin: 12px 0; padding: 13px; border-radius: 8px; background: var(--green-50); color: #526357; font-size: 11px; }
+    .chat-bubble { margin: 12px 0; paddin    SELECT id, name, business, email, role, created_at
+    FROM users
+    ORDER BY created_at DESC;g: 13px; border-radius: 8px; background: var(--green-50); color: #526357; font-size: 11px; }
     .chat-bubble.reply { margin-left: 16px; background: var(--green-100); }
     .chat-form { display: flex; gap: 8px; margin-top: 32px; }
     .chat-form .field { background: var(--green-50); font-size: 12px; }
@@ -549,10 +551,10 @@ const css = `
         .product-info { padding: 0; }
         .product-info h3 { font-size: 13px; }
         .product-meta { margin: 5px 0; font-size: 9px; }
-        .product-info .button { width: auto; min-height: 0; margin-top: 2px; padding: 0; color: var(--green-700); background: transparent; border: 0; font-size: 9px; }
+        .product-info .button { width: auto, min-height: 0, margin-top: 2px, padding: 0, color: var(--green-700), background: transparent, border: 0, font-size: 9px; }
         .steps-section { padding: 15px 0 30px; }
         .steps-grid { grid-template-columns: 1fr; gap: 13px; }
-        .cta-inner { display: flex; flex-direction: column; align-items: stretch; gap: 17px; }
+        .cta-inner { display: flex, flex-direction: column, align-items: stretch, gap: 17px; }
         .cta-band h2 { font-size: 24px; }
         .button-gold { width: 100%; min-height: 42px; }
         .faq-grid { grid-template-columns: 1fr; gap: 12px; }
@@ -661,7 +663,7 @@ app.innerHTML = `
                     <a class="landing-category" href="#catalog" data-route="catalog"><span class="landing-category-icon">🥔</span>Umbi-umbian<span class="landing-category-arrow">→</span></a>
                     <a class="landing-category" href="#catalog" data-route="catalog"><span class="landing-category-icon">🥜</span>Kacang-kacangan<span class="landing-category-arrow">→</span></a>
                     <a class="landing-category" href="#catalog" data-route="catalog"><span class="landing-category-icon">🌽</span>Biji-bijian<span class="landing-category-arrow">→</span></a>
-                    <a class="landing-category" href="#catalog" data-route="catalog"><span class="landing-category-icon">🍯</span>Hasil olahan<span class="landing-category-arrow">→</span></a>
+                    <a class
                     <a class="landing-category" href="#catalog" data-route="catalog"><span class="landing-category-icon">🧺</span>Lainnya<span class="landing-category-arrow">→</span></a>
                 </div>
             </div></section>
@@ -1539,7 +1541,8 @@ document.getElementById("chat-form").addEventListener("submit", event => {
         showPage("login");
         return;
     }
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     apiRequest("/api/messages", {
         method: "POST",
         body: JSON.stringify({ text: String(form.get("message")).trim() })
@@ -1547,7 +1550,7 @@ document.getElementById("chat-form").addEventListener("submit", event => {
         messages.push(result.message);
         saveState();
         renderMessages();
-        event.currentTarget.reset();
+        formElement.reset();
     }).catch(error => showToast(error.message));
 });
 
