@@ -25,6 +25,35 @@ jobs:
         uses: actions/checkout@v4
       - name: Configure Pages
         uses: actions/configure-pages@v5
+      - name: Configure Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.AGRIMATCH_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AGRIMATCH_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] && [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Supabase secrets are not configured; deploying the static site without account and order features."
+            exit 0
+          fi
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Set both AGRIMATCH_SUPABASE_URL and AGRIMATCH_SUPABASE_ANON_KEY repository secrets."
+            exit 1
+          fi
+          node -e '
+            const fs = require("node:fs");
+            let html = fs.readFileSync("index.html", "utf8");
+            const settings = [
+              ["window.__AGRIMATCH_SUPABASE_URL__", process.env.SUPABASE_URL],
+              ["window.__AGRIMATCH_SUPABASE_ANON_KEY__", process.env.SUPABASE_ANON_KEY]
+            ];
+            for (const [name, value] of settings) {
+              const placeholder = `${name} = "";`;
+              if (!html.includes(placeholder)) {
+                throw new Error(`Missing configuration placeholder: ${name}`);
+              }
+              html = html.replace(placeholder, `${name} = ${JSON.stringify(value)};`);
+            }
+            fs.writeFileSync("index.html", html);
+          '
       - name: Upload static site
         uses: actions/upload-pages-artifact@v3
         with:

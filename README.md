@@ -2,11 +2,11 @@
 
 ## GitHub Pages
 
-Versi antarmuka statis diterapkan otomatis ke GitHub Pages dari branch `main` melalui GitHub Actions. Setelah deployment aktif, URL publik memakai format:
+Antarmuka statis diterapkan otomatis ke GitHub Pages dari branch `main` melalui GitHub Actions. URL publik:
 
 `https://rivaldosiagian93-code.github.io/Tekno-/`
 
-Website katalog hasil panen lokal dengan antarmuka responsif. Struktur halaman dan styling dibangun oleh JavaScript; tidak ada berkas `.html` di proyek.
+GitHub Pages menyajikan situs tanpa bergantung pada laptop. Fitur akun, katalog pemasok, pesan, dan pesanan memerlukan konfigurasi database Supabase seperti dijelaskan di bawah; tanpa konfigurasi, hanya antarmuka katalog statis yang tersedia.
 
 ## Menjalankan
 
@@ -35,16 +35,22 @@ Tabel akun, sesi, katalog, pesanan, dan pesan dibuat otomatis saat server dimula
 
 UI dan interaksi ada di `app.js`; API akun dan server ada di `server.js`; koneksi, skema, dan operasi database ada di `database.js`. Endpoint `/healthz` juga memeriksa koneksi database.
 
-## Deploy ke Render tanpa bergantung pada laptop
+## Hosting gratis: GitHub Pages dan Supabase
 
-`render.yaml` menyiapkan web service Node.js dan database PostgreSQL untuk Blueprint. Hubungkan repository `rivaldosiagian93-code/Tekno-` ke Render, buat Blueprint dari `render.yaml`, lalu tunggu sampai health check `/healthz` berhasil. Render akan memberikan URL `*.onrender.com`; jalankan situs melalui URL tersebut, bukan melalui Cloudflare Quick Tunnel.
+Ini jalur yang disarankan jika Render meminta verifikasi kartu. GitHub Pages meng-host antarmuka dan Supabase menyediakan database PostgreSQL, autentikasi, serta API. Paket Free Supabase berbiaya $0 dalam batas kuotanya; proyek dapat dijeda setelah satu minggu tidak aktif, jadi ini bukan jaminan server selalu aktif.
 
-Blueprint saat ini menggunakan paket gratis. Situs tidak memerlukan laptop untuk berjalan di cloud, tetapi layanan gratis dapat tidur saat tidak aktif dan database gratis memiliki batas serta tidak menjamin ketersediaan 24/7. Untuk layanan yang selalu aktif, paket hosting/database berbayar diperlukan. Jika Render meminta verifikasi billing, selesaikan langsung di akun Render; jangan kirim data kartu melalui chat.
+1. Buat proyek Supabase pada paket Free.
+2. Buka **SQL Editor** dan jalankan berurutan `supabase/migrations/0001_init.sql` lalu `supabase/migrations/0002_order_status_workflow.sql`. Jika proyek sudah menjalankan migrasi pertama, jalankan hanya migrasi kedua.
+3. Dari **Project Settings → API**, salin Project URL dan publishable/anon key.
+4. Di GitHub, buka **Settings → Secrets and variables → Actions**, lalu buat repository secrets `AGRIMATCH_SUPABASE_URL` dan `AGRIMATCH_SUPABASE_ANON_KEY`.
+5. Jalankan workflow **Deploy AgriMatch to GitHub Pages** dari **Actions** (atau push commit baru). Setelah berhasil, akun dan pesanan tersedia di URL GitHub Pages di atas.
 
-## Alternatif: GitHub Pages dan Supabase
+Key yang dipakai browser adalah publishable/anon key dan memang akan terlihat oleh pengunjung situs. Kebijakan Row Level Security membatasi akses. Jangan pernah memakai atau mengunggah `service_role` key. Jangan kirim password atau key privat lewat chat.
 
-GitHub Pages menyajikan antarmuka statis, sedangkan Supabase menyediakan PostgreSQL, autentikasi, dan API data. Untuk proyek baru, jalankan berurutan `supabase/migrations/0001_init.sql` dan `supabase/migrations/0002_order_status_workflow.sql` melalui SQL Editor Supabase. Jika proyek sudah menjalankan migrasi `0001_init.sql`, jalankan hanya migrasi `0002_order_status_workflow.sql`.
+Alur transaksi: pembeli membuat pesanan, pemasok mengonfirmasi (stok dikurangi), lalu pembeli menandai selesai setelah menerima barang. Pembayaran dan pengiriman disepakati langsung dengan pemasok; tidak ada pemrosesan pembayaran online. Produk demo tidak dapat dipesan—pemasok perlu membuat akun dan menerbitkan produk terlebih dahulu.
 
-Di `index.html`, isi `window.__AGRIMATCH_SUPABASE_URL__` dan `window.__AGRIMATCH_SUPABASE_ANON_KEY__` dari Project Settings → API. Publishable/anon key memang digunakan di browser; jangan pernah memasukkan `service_role` key. Kebijakan Row Level Security pada migrasi membatasi akses data pengguna.
+## Alternatif: Render Blueprint
 
-Setelah perubahan dipush ke branch `main`, GitHub Actions menerbitkan situs. Jangan masukkan `service_role` key ke `index.html`. Paket gratis Supabase dapat menjeda proyek yang tidak aktif dan tidak menjamin ketersediaan 24/7.
+`render.yaml` menyiapkan web service Node.js dan database PostgreSQL untuk Blueprint. Hubungkan repository `rivaldosiagian93-code/Tekno-` ke Render, buat Blueprint dari `render.yaml`, lalu tunggu sampai health check `/healthz` berhasil. Render akan memberikan URL `*.onrender.com`.
+
+Blueprint menggunakan paket gratis, tetapi dashboard Render meminta verifikasi identitas dengan kartu sebelum membuat layanan. Jika memilih Render, selesaikan verifikasi sendiri di akun Render; jangan kirim data kartu melalui chat. Layanan gratis dapat tidur saat tidak aktif dan database gratis memiliki batas, jadi paket ini juga tidak menjamin ketersediaan 24/7.
