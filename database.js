@@ -234,21 +234,83 @@ async function listOrders(user) {
     }));
 }
 
-async function createOrder({ id, productId, product, seller, quantity, unit, price, total, status, date, buyer, buyerUserId, sellerUserId }) {
-    await pool.query(
-        `INSERT INTO orders
-         (id, product_id, product, seller, quantity, unit, price, total, status, date, buyer, buyer_user_id, seller_user_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-        [id, productId, product, seller, quantity, unit, price, total, status, date, buyer, buyerUserId, sellerUserId]
-    );
+function orderError(code, message) {
+    const error = new Error(message);
+    error.code = code;
+    return error;
 }
 
-async function updateOrderStatus(id, sellerUserId, status) {
-    const result = await pool.query(
-        "UPDATE orders SET status=$3 WHERE id=$1 AND seller_user_id=$2",
-        [id, sellerUserId, status]
-    );
-    return result.rowCount > 0;
+async function createOrder({ id, productId, quantity, date, buyer, buyerUserId, sellerUserId }) {
+    const client = await pool.connect();
+    try {
+        await client.query("BEGIN");
+        const productResult = await client.query(
+            "SELECT id, name, seller, seller_user_id, price, stock, unit FROM products WHERE id=$1 FOR SHARE",
+            [productId]
+        );
+        const product = productResult.rows[0];
+        if (!product) throw orderError("ORDER_PRODUCT_NOT_FOUND", "Produk tidak ditemukan.");
+        if (!product.seller_user_id || String(product.seller_user_id) !== String(sellerUserId)) {
+            throw orderError("ORDER_SELLER_UNAVAILABLE", "Produk ini belum terhubung ke akun pemasok aktif dan belum dapat dipesan.");
+        }
+        if (Number(product.stock) < quantity) {
+            throw orderError("ORDER_STOCK_UNAVAILABLE", "Stok produk tidak mencukupi.");
+        }
+
+        const price = Number(product.price);
+        await client.query(
+            `INSERT INTO orders
+             (id, product_id, product, seller, quantity, unit, price, total, status, date, buyer, buyer_user_id, seller_user_id)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+            [id, product.id, product.name, product.seller, quantity, product.unit, price,
+                quantity * price, "Menunggu konfirmasi", date, buyer, buyerUserId, product.seller_user_id]
+        );
+        await client.query("COMMIT");
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+    } finally {
+        client.release();
+    }
+}
+
+async function updateOrderStatus(id, user, status) {
+    const client = await pool.connect();
+    try {
+        await client.query("BEGIN");
+        const orderResult = await client.query("SELECT * FROM orders WHERE id=$1 FOR UPDATE", [id]);
+        const order = orderResult.rows[0];
+        if (!order) {
+            await client.query("ROLLBACK");
+            return false;
+        }
+
+        if (user.role === "supplier" && status === "Dikonfirmasi"
+            && String(order.seller_user_id) === String(user.id)
+            && order.status === "Menunggu konfirmasi") {
+            const stockResult = await client.query(
+                "UPDATE products SET stock=stock-$2 WHERE id=$1 AND stock >= $2 RETURNING id",
+                [order.product_id, order.quantity]
+            );
+            if (!stockResult.rowCount) {
+                throw orderError("ORDER_STOCK_UNAVAILABLE", "Stok sudah tidak mencukupi untuk mengonfirmasi pesanan ini.");
+            }
+        } else if (user.role !== "buyer" || status !== "Selesai"
+            || String(order.buyer_user_id) !== String(user.id)
+            || order.status !== "Dikonfirmasi") {
+            await client.query("ROLLBACK");
+            return false;
+        }
+
+        await client.query("UPDATE orders SET status=$2 WHERE id=$1", [id, status]);
+        await client.query("COMMIT");
+        return true;
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+    } finally {
+        client.release();
+    }
 }
 
 async function listMessages(userId) {

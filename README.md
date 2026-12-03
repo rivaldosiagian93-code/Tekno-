@@ -30,13 +30,21 @@ Tabel akun, sesi, katalog, pesanan, dan pesan dibuat otomatis saat server dimula
 - Pendaftaran dan login akun pembeli/pemasok tersimpan di PostgreSQL.
 - Katalog dapat dibuka tanpa akun; halaman pesanan memerlukan login dan dasbor memerlukan akun pemasok.
 - Produk, pesanan, dan pesan disimpan di PostgreSQL dan dibagikan antar akun sesuai hak akses.
+- Alur pesanan: pembeli membuat permintaan, pemasok mengonfirmasi, lalu pembeli menandai selesai setelah menerima barang.
+- Pembayaran dan pengiriman disepakati langsung; website belum memproses pembayaran online.
 
 UI dan interaksi ada di `app.js`; API akun dan server ada di `server.js`; koneksi, skema, dan operasi database ada di `database.js`. Endpoint `/healthz` juga memeriksa koneksi database.
 
-## Deploy ke GitHub Pages dan Supabase
+## Deploy ke Render tanpa bergantung pada laptop
 
-GitHub Pages menyajikan antarmuka statis, sedangkan Supabase menyediakan PostgreSQL, autentikasi, dan API data. Buat proyek Supabase Free, lalu jalankan `supabase/migrations/0001_init.sql` satu kali melalui SQL Editor Supabase.
+`render.yaml` menyiapkan web service Node.js dan database PostgreSQL untuk Blueprint. Hubungkan repository `rivaldosiagian93-code/Tekno-` ke Render, buat Blueprint dari `render.yaml`, lalu tunggu sampai health check `/healthz` berhasil. Render akan memberikan URL `*.onrender.com`; jalankan situs melalui URL tersebut, bukan melalui Cloudflare Quick Tunnel.
+
+Blueprint saat ini menggunakan paket gratis. Situs tidak memerlukan laptop untuk berjalan di cloud, tetapi layanan gratis dapat tidur saat tidak aktif dan database gratis memiliki batas serta tidak menjamin ketersediaan 24/7. Untuk layanan yang selalu aktif, paket hosting/database berbayar diperlukan. Jika Render meminta verifikasi billing, selesaikan langsung di akun Render; jangan kirim data kartu melalui chat.
+
+## Alternatif: GitHub Pages dan Supabase
+
+GitHub Pages menyajikan antarmuka statis, sedangkan Supabase menyediakan PostgreSQL, autentikasi, dan API data. Untuk proyek baru, jalankan berurutan `supabase/migrations/0001_init.sql` dan `supabase/migrations/0002_order_status_workflow.sql` melalui SQL Editor Supabase. Jika proyek sudah menjalankan migrasi `0001_init.sql`, jalankan hanya migrasi `0002_order_status_workflow.sql`.
 
 Di `index.html`, isi `window.__AGRIMATCH_SUPABASE_URL__` dan `window.__AGRIMATCH_SUPABASE_ANON_KEY__` dari Project Settings → API. Publishable/anon key memang digunakan di browser; jangan pernah memasukkan `service_role` key. Kebijakan Row Level Security pada migrasi membatasi akses data pengguna.
 
-Setelah perubahan dipush ke branch `main`, GitHub Actions menerbitkan situs. Supabase Free mencakup database 500 MB dan dapat menjeda proyek setelah seminggu tidak aktif; batas ini tidak menjamin ketersediaan 24/7 atau penyimpanan produksi jangka panjang.
+Setelah perubahan dipush ke branch `main`, GitHub Actions menerbitkan situs. Jangan masukkan `service_role` key ke `index.html`. Paket gratis Supabase dapat menjeda proyek yang tidak aktif dan tidak menjamin ketersediaan 24/7.

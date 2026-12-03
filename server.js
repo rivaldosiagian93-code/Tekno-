@@ -196,24 +196,18 @@ async function handleApi(request, response, pathname) {
             }
             const body = await readJsonBody(request);
             const quantity = Number(body.quantity);
-            const price = Number(body.price);
-            if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(price) || price < 0) {
+            const productId = Number(body.productId);
+            if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isSafeInteger(productId) || productId <= 0) {
                 throw new HttpError(400, "Data pesanan tidak valid.");
             }
             await createOrder({
                 id: requiredText(body.id, "ID pesanan", 40),
-                productId: body.productId ? Number(body.productId) : null,
-                product: requiredText(body.product, "Nama produk", 120),
-                seller: requiredText(body.seller, "Nama pemasok", 120),
+                productId,
                 quantity,
-                unit: requiredText(body.unit, "Satuan", 20),
-                price,
-                total: quantity * price,
-                status: "Menunggu konfirmasi",
                 date: requiredText(body.date, "Tanggal", 40),
                 buyer: user.business || user.name,
                 buyerUserId: user.id,
-                sellerUserId: body.sellerUserId ? String(body.sellerUserId) : null
+                sellerUserId: requiredText(body.sellerUserId, "Akun pemasok", 100)
             });
             sendJson(response, 201, { ok: true });
             return true;
@@ -221,11 +215,16 @@ async function handleApi(request, response, pathname) {
 
         if (/^\/api\/orders\/.+\/status$/.test(pathname) && request.method === "PUT") {
             const user = await findSession(getSessionToken(request));
-            if (!user || user.role !== "supplier") throw new HttpError(403, "Hanya pemasok yang dapat mengubah pesanan.");
+            if (!user) throw new HttpError(401, "Masuk untuk mengubah status pesanan.");
             const body = await readJsonBody(request);
+            const status = requiredText(body.status, "Status", 40);
+            if ((user.role === "supplier" && status !== "Dikonfirmasi")
+                || (user.role === "buyer" && status !== "Selesai")) {
+                throw new HttpError(403, "Peran akun ini tidak dapat melakukan perubahan status tersebut.");
+            }
             const id = pathname.split("/")[3];
-            const updated = await updateOrderStatus(id, user.id, requiredText(body.status, "Status", 40));
-            if (!updated) throw new HttpError(404, "Pesanan tidak ditemukan.");
+            const updated = await updateOrderStatus(id, user, status);
+            if (!updated) throw new HttpError(409, "Pesanan tidak ditemukan, bukan milik akun ini, atau statusnya sudah berubah.");
             sendJson(response, 200, { ok: true });
             return true;
         }
@@ -251,6 +250,16 @@ async function handleApi(request, response, pathname) {
     } catch (error) {
         if (error instanceof HttpError) {
             sendJson(response, error.status, { error: error.message });
+            return true;
+        }
+        if (error.code === "ORDER_PRODUCT_NOT_FOUND") {
+            sendJson(response, 404, { error: error.message });
+            return true;
+        }
+        if (["ORDER_SELLER_UNAVAILABLE", "ORDER_STOCK_UNAVAILABLE", "23505"].includes(error.code)) {
+            sendJson(response, 409, {
+                error: error.code === "23505" ? "ID pesanan sudah digunakan. Silakan kirim ulang pesanan." : error.message
+            });
             return true;
         }
         console.error("Permintaan API gagal.", error);

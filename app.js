@@ -733,7 +733,7 @@ app.innerHTML = `
                                     <div><label class="muted" for="order-date">Tanggal kebutuhan</label><input class="field" id="order-date" name="date" type="date" required></div>
                                 </div>
                                 <div class="order-total"><span>Estimasi total</span><strong id="order-total">Rp760.000</strong></div>
-                                <p class="order-help">Pembayaran & pengiriman disepakati langsung dengan pemasok.</p>
+                                <p class="order-help" id="order-help">Pembayaran & pengiriman disepakati langsung dengan pemasok.</p>
                                 <div class="order-actions"><button class="button button-soft" id="contact-supplier" type="button">Hubungi pemasok</button><button class="button" type="submit">Kirim permintaan →</button></div>
                             </form>
                         </section>
@@ -761,7 +761,7 @@ app.innerHTML = `
                         <form class="chat-form" id="chat-form"><input class="field" name="message" placeholder="Tulis pesan..." required><button class="button" type="submit">Kirim</button></form>
                     </aside>
                 </div>
-                <p class="catalog-note">Contoh tampilan akun dan transaksi. Tandai selesai hanya setelah barang diterima.</p>
+                <p class="catalog-note">Pesanan berjalan dari menunggu konfirmasi hingga selesai. Pembayaran dan pengiriman disepakati langsung; tandai selesai hanya setelah barang diterima.</p>
             </div>
             ${footerMarkup}
         </section>
@@ -910,6 +910,15 @@ function throwSupabaseError(error) {
     if (error) throw new Error(error.message || "Permintaan database tidak berhasil.");
 }
 
+function normalizeSupabaseProduct(product) {
+    return {
+        ...product,
+        id: Number(product.id),
+        sellerUserId: product.seller_user_id ? String(product.seller_user_id) : null,
+        availableOn: product.available_on || null
+    };
+}
+
 async function getSupabaseProfile(client, userId) {
     const { data, error } = await client
         .from("profiles")
@@ -975,7 +984,7 @@ async function supabaseApiRequest(endpoint, options) {
             .select("*")
             .order("created_at", { ascending: false });
         throwSupabaseError(error);
-        return { products: data };
+        return { products: data.map(normalizeSupabaseProduct) };
     }
 
     if (endpoint === "/api/products" && method === "POST") {
@@ -1001,7 +1010,7 @@ async function supabaseApiRequest(endpoint, options) {
             description: body.description || ""
         }).select("*").single();
         throwSupabaseError(error);
-        return { product: data };
+        return { product: normalizeSupabaseProduct(data) };
     }
 
     const productMatch = endpoint.match(/^\/api\/products\/(\d+)$/);
@@ -1030,7 +1039,7 @@ async function supabaseApiRequest(endpoint, options) {
             .maybeSingle();
         throwSupabaseError(error);
         if (!data) throw new Error("Produk tidak ditemukan atau bukan milik akun ini.");
-        return { product: data };
+        return { product: normalizeSupabaseProduct(data) };
     }
 
     if (endpoint === "/api/orders" && method === "GET") {
@@ -1055,24 +1064,33 @@ async function supabaseApiRequest(endpoint, options) {
         const profile = await getSupabaseAccount(client);
         if (!profile || profile.role !== "buyer") throw new Error("Masuk dengan akun pembeli untuk membuat pesanan.");
         const quantity = Number(body.quantity);
-        const price = Number(body.price);
-        if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(price) || price < 0) {
+        const productId = Number(body.productId);
+        if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isSafeInteger(productId) || productId <= 0) {
             throw new Error("Data pesanan tidak valid.");
         }
+        const { data: product, error: productError } = await client.from("products")
+            .select("id, name, seller, seller_user_id, price, stock, unit")
+            .eq("id", productId)
+            .maybeSingle();
+        throwSupabaseError(productError);
+        if (!product || !product.seller_user_id || String(product.seller_user_id) !== String(body.sellerUserId)) {
+            throw new Error("Produk ini belum terhubung ke akun pemasok aktif dan belum dapat dipesan.");
+        }
+        if (Number(product.stock) < quantity) throw new Error("Stok produk tidak mencukupi.");
         const { error } = await client.from("orders").insert({
             id: body.id,
-            product_id: body.productId || null,
-            product: body.product,
-            seller: body.seller,
+            product_id: product.id,
+            product: product.name,
+            seller: product.seller,
             quantity,
-            unit: body.unit,
-            price,
-            total: quantity * price,
+            unit: product.unit,
+            price: Number(product.price),
+            total: quantity * Number(product.price),
             status: "Menunggu konfirmasi",
             date: body.date,
             buyer: profile.business || profile.name,
             buyer_user_id: profile.id,
-            seller_user_id: body.sellerUserId || null
+            seller_user_id: product.seller_user_id
         });
         throwSupabaseError(error);
         return { ok: true };
@@ -1081,15 +1099,16 @@ async function supabaseApiRequest(endpoint, options) {
     const orderMatch = endpoint.match(/^\/api\/orders\/([^/]+)\/status$/);
     if (orderMatch && method === "PUT") {
         const profile = await getSupabaseAccount(client);
-        if (!profile || profile.role !== "supplier") throw new Error("Hanya pemasok yang dapat mengubah pesanan.");
-        const { data, error } = await client.from("orders")
-            .update({ status: body.status })
-            .eq("id", decodeURIComponent(orderMatch[1]))
-            .eq("seller_user_id", profile.id)
-            .select("id")
-            .maybeSingle();
+        if (!profile) throw new Error("Masuk untuk mengubah status pesanan.");
+        const allowed = (profile.role === "supplier" && body.status === "Dikonfirmasi")
+            || (profile.role === "buyer" && body.status === "Selesai");
+        if (!allowed) throw new Error("Peran akun ini tidak dapat melakukan perubahan status tersebut.");
+        const { data, error } = await client.rpc("transition_order_status", {
+            p_order_id: decodeURIComponent(orderMatch[1]),
+            p_next_status: body.status
+        });
         throwSupabaseError(error);
-        if (!data) throw new Error("Pesanan tidak ditemukan.");
+        if (!data) throw new Error("Pesanan tidak ditemukan, bukan milik akun ini, atau statusnya sudah berubah.");
         return { ok: true };
     }
 
@@ -1268,18 +1287,30 @@ function renderDashboard() {
 function renderOrders() {
     const statusMap = { pending: "Menunggu konfirmasi", confirmed: "Dikonfirmasi", completed: "Selesai" };
     const visibleOrders = currentOrderFilter === "all" ? orders : orders.filter(order => order.status === statusMap[currentOrderFilter]);
+    const supplierView = currentUser && currentUser.role === "supplier";
     document.getElementById("order-list").innerHTML = visibleOrders.length ? visibleOrders.map(order => {
         const status = order.status;
-        const actions = status === "Dikonfirmasi"
-            ? `<button class="button button-small" type="button" data-order-action="complete" data-order-id="${escapeHtml(order.id)}">Tandai diterima & selesai</button><button class="button button-small button-soft" type="button" data-order-action="report" data-order-id="${escapeHtml(order.id)}">Laporkan masalah</button>`
-            : status === "Selesai"
-                ? `<span class="text-link">Beri ulasan pemasok ☆☆☆☆☆</span><button class="button button-small" type="button" data-order-action="reorder" data-order-id="${escapeHtml(order.id)}">Pesan ulang →</button>`
-                : `<span class="tag">Menunggu respons pemasok</span>`;
+        const actions = status === "Menunggu konfirmasi" && supplierView
+            ? `<button class="button button-small" type="button" data-order-action="confirm" data-order-id="${escapeHtml(order.id)}">Konfirmasi pesanan</button>`
+            : status === "Dikonfirmasi" && !supplierView
+                ? `<button class="button button-small" type="button" data-order-action="complete" data-order-id="${escapeHtml(order.id)}">Tandai diterima & selesai</button><button class="button button-small button-soft" type="button" data-order-action="report" data-order-id="${escapeHtml(order.id)}">Laporkan masalah</button>`
+                : status === "Selesai" && !supplierView
+                    ? `<span class="text-link">Transaksi selesai</span><button class="button button-small" type="button" data-order-action="reorder" data-order-id="${escapeHtml(order.id)}">Pesan ulang →</button>`
+                    : status === "Menunggu konfirmasi"
+                        ? `<span class="tag">Menunggu konfirmasi pemasok</span>`
+                        : status === "Dikonfirmasi"
+                            ? `<span class="tag">Menunggu pembeli menerima pesanan</span>`
+                            : `<span class="tag">Selesai</span>`;
+        const statusHelp = status === "Menunggu konfirmasi"
+            ? "Pemasok perlu mengonfirmasi ketersediaan sebelum pesanan diproses."
+            : status === "Dikonfirmasi"
+                ? supplierView ? "Pemasok telah mengonfirmasi; menunggu pembeli menerima barang." : "Tandai selesai setelah barang diterima."
+                : "Pesanan telah selesai. Pembayaran dan pengiriman disepakati langsung.";
         return `<article class="buyer-order">
             <div class="order-meta"><span>${escapeHtml(order.id)} · ${escapeHtml(order.date)}</span><span class="text-link">${escapeHtml(status)}</span></div>
-            <h3>${escapeHtml(order.product)}${status === "Selesai" ? " · " + Number(order.quantity) + " kg" : ""}</h3>
+            <h3>${escapeHtml(order.product)} · ${Number(order.quantity)} ${escapeHtml(order.unit)}</h3>
             <p>${escapeHtml(order.seller)} · ${Number(order.quantity)} ${escapeHtml(order.unit)} × ${formatRupiah(order.price)}</p>
-            <div class="order-status-row"><span class="muted">${status === "Selesai" ? "Selesai · Pembayaran dan pengiriman disepakati." : `Kebutuhan ${escapeHtml(order.date)} · Pembayaran dan pengiriman sesuai kesepakatan.`}</span><strong class="order-total-price">${formatRupiah(order.total)}</strong></div>
+            <div class="order-status-row"><span class="muted">${escapeHtml(statusHelp)} Kebutuhan: ${escapeHtml(order.date)}.</span><strong class="order-total-price">${formatRupiah(order.total)}</strong></div>
             <div class="order-actions-inline">${actions}</div>
         </article>`;
     }).join("") : `<div class="panel muted">Belum ada pesanan pada status ini.</div>`;
@@ -1336,7 +1367,14 @@ function openProduct(id, updateHash = true) {
     const quantity = document.getElementById("order-quantity");
     quantity.max = currentProduct.stock;
     quantity.value = Math.min(20, currentProduct.stock);
-    document.getElementById("order-form").querySelector("button[type='submit']").disabled = currentProduct.stock < 1;
+    const orderButton = document.getElementById("order-form").querySelector("button[type='submit']");
+    const hasSupplierAccount = Boolean(currentProduct.sellerUserId || currentProduct.seller_user_id);
+    orderButton.disabled = currentProduct.stock < 1 || !hasSupplierAccount;
+    document.getElementById("order-help").textContent = !hasSupplierAccount
+        ? "Produk contoh ini belum terhubung ke akun pemasok aktif, jadi belum dapat dipesan. Pilih produk dari pemasok terdaftar."
+        : currentProduct.stock < 1
+            ? "Stok sedang habis dan belum dapat dipesan."
+            : "Pembayaran & pengiriman disepakati langsung dengan pemasok.";
     const dateInput = document.getElementById("order-date");
     dateInput.min = todayLocal();
     dateInput.value = currentProduct.availableOn || dateAfter(7);
@@ -1399,17 +1437,28 @@ document.addEventListener("click", event => {
     const orderAction = event.target.closest("[data-order-action]");
     if (orderAction) {
         const order = orders.find(item => String(item.id) === orderAction.dataset.orderId);
-        if (orderAction.dataset.orderAction === "complete" && order) {
+        if (["confirm", "complete"].includes(orderAction.dataset.orderAction) && order) {
+            const nextStatus = orderAction.dataset.orderAction === "confirm" ? "Dikonfirmasi" : "Selesai";
+            orderAction.disabled = true;
             apiRequest(`/api/orders/${encodeURIComponent(order.id)}/status`, {
                 method: "PUT",
-                body: JSON.stringify({ status: "Selesai" })
+                body: JSON.stringify({ status: nextStatus })
             }).then(() => {
-                order.status = "Selesai";
+                order.status = nextStatus;
+                if (nextStatus === "Dikonfirmasi") {
+                    const product = products.find(item => Number(item.id) === Number(order.productId));
+                    if (product) product.stock = Math.max(0, Number(product.stock) - Number(order.quantity));
+                    renderHomeProducts();
+                    renderCatalog();
+                }
                 saveState();
                 renderOrders();
                 renderDashboard();
-                showToast("Pesanan ditandai selesai.");
-            }).catch(error => showToast(error.message));
+                showToast(nextStatus === "Dikonfirmasi" ? "Pesanan dikonfirmasi. Stok sudah diperbarui." : "Pesanan ditandai selesai.");
+            }).catch(error => {
+                orderAction.disabled = false;
+                showToast(error.message);
+            });
         } else if (orderAction.dataset.orderAction === "reorder" && order) {
             openProduct(order.productId);
         } else if (orderAction.dataset.orderAction === "report") {
@@ -1491,6 +1540,11 @@ document.getElementById("order-form").addEventListener("submit", event => {
         showPage("login");
         return;
     }
+    const sellerUserId = currentProduct.sellerUserId || currentProduct.seller_user_id;
+    if (!sellerUserId) {
+        showToast("Produk contoh belum dapat dipesan. Pilih produk dari pemasok terdaftar.");
+        return;
+    }
     const form = new FormData(event.currentTarget);
     const quantity = Number(form.get("quantity"));
     if (quantity > currentProduct.stock) {
@@ -1515,14 +1569,14 @@ document.getElementById("order-form").addEventListener("submit", event => {
         method: "POST",
         body: JSON.stringify({
             id: order.id,
-            productId: currentProduct.sellerUserId ? order.productId : null,
+            productId: order.productId,
             product: order.product,
             seller: order.seller,
             quantity: order.quantity,
             unit: order.unit,
             price: order.price,
             date: order.date,
-            sellerUserId: currentProduct.sellerUserId
+            sellerUserId
         })
     }).then(() => {
         orders.unshift(order);
