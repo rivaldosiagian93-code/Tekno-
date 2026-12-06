@@ -219,7 +219,7 @@ async function handleApi(request, response, pathname) {
             const body = await readJsonBody(request);
             const status = requiredText(body.status, "Status", 40);
             if ((user.role === "supplier" && status !== "Dikonfirmasi")
-                || (user.role === "buyer" && status !== "Selesai")) {
+                || (user.role === "buyer" && !["Dibayar", "Selesai"].includes(status))) {
                 throw new HttpError(403, "Peran akun ini tidak dapat melakukan perubahan status tersebut.");
             }
             const id = pathname.split("/")[3];

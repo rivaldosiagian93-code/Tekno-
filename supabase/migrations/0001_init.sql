@@ -64,6 +64,7 @@ CREATE TABLE public.orders (
     price NUMERIC NOT NULL CHECK (price >= 0),
     total NUMERIC NOT NULL CHECK (total >= 0),
     status TEXT NOT NULL,
+    payment_status TEXT NOT NULL DEFAULT 'Belum dibayar',
     date TEXT NOT NULL,
     buyer TEXT NOT NULL,
     buyer_user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -131,6 +132,8 @@ CREATE POLICY orders_insert_buyer ON public.orders
     FOR INSERT TO authenticated
     WITH CHECK (
         buyer_user_id = (SELECT auth.uid())
+        AND status = 'Menunggu pembayaran'
+        AND payment_status = 'Belum dibayar'
         AND EXISTS (
             SELECT 1 FROM public.profiles
             WHERE id = (SELECT auth.uid()) AND role = 'buyer'

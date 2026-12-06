@@ -594,6 +594,15 @@ const style = document.createElement("style");
 style.textContent = css;
 document.head.append(style);
 
+const hasSupabaseConfig = Boolean(
+    String(window.__AGRIMATCH_SUPABASE_URL__ || "").trim()
+    || String(window.__AGRIMATCH_SUPABASE_ANON_KEY__ || "").trim()
+);
+const configuredApiBase = String(window.__AGRIMATCH_API_BASE__ || "").replace(/\/$/, "");
+const isTemporaryMode = !hasSupabaseConfig
+    && !configuredApiBase
+    && (window.location.hostname.endsWith(".github.io")
+        || new URLSearchParams(window.location.search).get("temporary") === "1");
 const app = document.getElementById("app");
 const logoMark = `<svg viewBox="0 0 48 44" aria-hidden="true">
     <path d="M4 35c10-1 16-6 22-17 2 10 8 15 18 17v4H4z" fill="#287044"/>
@@ -692,7 +701,7 @@ app.innerHTML = `
             <section class="landing-section"><div class="shell landing-final-cta"><p class="eyebrow">Mulai sekarang</p><h2>Hubungkan panen dengan peluang baru.</h2><p>Bergabung sebagai pembeli atau penjual dan mulai jelajahi hasil bumi lokal Toba.</p><a class="button" href="#register" data-route="register">Buat akun gratis →</a></div></section>
             <section class="faq-section" id="help"><div class="shell faq-grid">
                 <div><h2>Ada yang ingin ditanyakan?</h2><p class="muted" style="font-size:11px">Panduan singkat untuk memulai.</p><a class="button button-soft" href="#catalog" data-route="catalog">Jelajahi katalog ↗</a></div>
-                <div class="faq-list"><div><strong>Apakah AgriMatch menjual produk langsung?</strong><p>Tidak. AgriMatch mempertemukan pemasok dan pembeli.</p></div><div><strong>Bagaimana pembayaran dan pengirimannya?</strong><p>Pembayaran dan pengiriman disepakati langsung dengan pemasok.</p></div></div>
+                <div class="faq-list"><div><strong>Apakah AgriMatch menjual produk langsung?</strong><p>Tidak. AgriMatch mempertemukan pemasok dan pembeli.</p></div><div><strong>Bagaimana pembayaran dan pengirimannya?</strong><p>Pembayaran dicatat oleh website tanpa menagih uang asli. Pengiriman disepakati dengan pemasok.</p></div></div>
             </div></section>
             ${footerMarkup}
         </section>
@@ -726,15 +735,15 @@ app.innerHTML = `
                         <div class="seller-line"><strong id="detail-seller"></strong><span>·</span><span id="detail-location"></span></div>
                         <p class="detail-copy">Stok <strong id="detail-stock"></strong><span> · </span>Tersedia <span id="detail-available"></span></p>
                         <section class="panel purchase-panel">
-                            <h3>Buat permintaan pesanan</h3>
+                            <h3>Beli hasil panen</h3>
                             <form id="order-form">
                                 <div class="order-fields">
                                     <div><label class="muted" for="order-quantity">Jumlah (kg)</label><input class="field" id="order-quantity" name="quantity" type="number" min="1" value="20" required></div>
                                     <div><label class="muted" for="order-date">Tanggal kebutuhan</label><input class="field" id="order-date" name="date" type="date" required></div>
                                 </div>
                                 <div class="order-total"><span>Estimasi total</span><strong id="order-total">Rp760.000</strong></div>
-                                <p class="order-help" id="order-help">Pembayaran & pengiriman disepakati langsung dengan pemasok.</p>
-                                <div class="order-actions"><button class="button button-soft" id="contact-supplier" type="button">Hubungi pemasok</button><button class="button" type="submit">Kirim permintaan →</button></div>
+                                <p class="order-help" id="order-help">Pembayaran dilakukan setelah pesanan dibuat. Website tidak menagih uang asli.</p>
+                                <div class="order-actions"><button class="button button-soft" id="contact-supplier" type="button">Hubungi pemasok</button><button class="button" type="submit">Beli sekarang →</button></div>
                             </form>
                         </section>
                     </div>
@@ -748,6 +757,7 @@ app.innerHTML = `
                 <div class="page-top"><h1>Pesanan usaha Anda</h1><p>Kelola kesepakatan, pantau status, dan pesan kembali dengan mudah.</p></div>
                 <div class="order-tabs" role="tablist" aria-label="Filter pesanan">
                     <button class="order-tab active" type="button" data-order-filter="all">Semua pesanan</button>
+                    <button class="order-tab" type="button" data-order-filter="payment">Belum dibayar</button>
                     <button class="order-tab" type="button" data-order-filter="pending">Menunggu konfirmasi</button>
                     <button class="order-tab" type="button" data-order-filter="confirmed">Dikonfirmasi</button>
                     <button class="order-tab" type="button" data-order-filter="completed">Selesai</button>
@@ -761,7 +771,7 @@ app.innerHTML = `
                         <form class="chat-form" id="chat-form"><input class="field" name="message" placeholder="Tulis pesan..." required><button class="button" type="submit">Kirim</button></form>
                     </aside>
                 </div>
-                <p class="catalog-note">Pesanan berjalan dari menunggu konfirmasi hingga selesai. Pembayaran dan pengiriman disepakati langsung; tandai selesai hanya setelah barang diterima.</p>
+                <p class="catalog-note">${isTemporaryMode ? "Mode demo: status pesanan hanya tersimpan di browser ini; pembayaran tidak menagih uang asli dan pengiriman tidak diproses." : "Pesanan berjalan dari menunggu konfirmasi hingga selesai. Pembayaran dan pengiriman disepakati langsung; tandai selesai hanya setelah barang diterima."}</p>
             </div>
             ${footerMarkup}
         </section>
@@ -822,7 +832,11 @@ const storageKeys = {
     products: "agrimatch-products-v3",
     farmerListings: "agrimatch-farmer-listings-v3",
     orders: "agrimatch-orders-v3",
-    messages: "agrimatch-messages-v3"
+    messages: "agrimatch-messages-v3",
+    temporaryAccounts: "agrimatch-temporary-accounts-v1",
+    temporaryOrders: "agrimatch-temporary-orders-v1",
+    temporaryMessages: "agrimatch-temporary-messages-v1",
+    temporarySession: "agrimatch-temporary-session-v1"
 };
 const sampleOrders = [
     { id: "AM-2026-0012", productId: 1, product: "Cabai keriting merah", seller: "Kelompok Tani Balige", quantity: 20, unit: "kg", price: 38000, total: 760000, status: "Dikonfirmasi", date: "24 Nov 2026", buyer: "RM Dapur Toba", sample: true },
@@ -887,6 +901,179 @@ function showToast(message) {
 }
 
 let supabaseClientPromise;
+
+function temporarySessionUser() {
+    const userId = sessionStorage.getItem(storageKeys.temporarySession);
+    if (!userId) return null;
+    const account = temporaryAccounts().find(item => item.id === userId);
+    if (!account) return null;
+    const { passwordSalt, passwordHash, ...user } = account;
+    return user;
+}
+
+function temporaryAccounts() {
+    return readStoredArray(storageKeys.temporaryAccounts, []);
+}
+
+async function hashTemporaryPassword(password, salt) {
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({
+        name: "PBKDF2",
+        salt,
+        iterations: 120000,
+        hash: "SHA-256"
+    }, key, 256);
+    return new Uint8Array(bits);
+}
+
+function bytesToHex(bytes) {
+    return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function hexToBytes(value) {
+    if (typeof value !== "string" || !/^(?:[a-f0-9]{2})+$/i.test(value)) return null;
+    return new Uint8Array(value.match(/.{2}/g).map(byte => parseInt(byte, 16)));
+}
+
+async function temporaryApiRequest(endpoint, options = {}) {
+    const method = options.method || "GET";
+    const body = options.body ? JSON.parse(options.body) : {};
+    const user = temporarySessionUser();
+
+    if (endpoint === "/api/me" && method === "GET") return { user };
+
+    if (endpoint === "/api/register" && method === "POST") {
+        const name = String(body.name || "").trim();
+        const business = String(body.business || "").trim();
+        const phone = String(body.phone || "").trim();
+        const email = String(body.email || "").trim().toLowerCase();
+        if (!name || name.length > 100 || !business || business.length > 120 || !phone || phone.length > 30) {
+            throw new Error("Nama, nama usaha, dan nomor WhatsApp wajib diisi.");
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new Error("Format email tidak valid.");
+        if (typeof body.password !== "string" || body.password.length < 8 || new TextEncoder().encode(body.password).length > 128) {
+            throw new Error("Kata sandi harus memiliki 8–128 byte.");
+        }
+        if (!["buyer", "supplier"].includes(body.role)) throw new Error("Peran akun tidak valid.");
+        const accounts = temporaryAccounts();
+        if (accounts.some(account => account.email === email)) throw new Error("Email tersebut sudah terdaftar di browser ini.");
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const account = {
+            id: crypto.randomUUID(),
+            name,
+            business,
+            phone,
+            email,
+            role: body.role,
+            passwordSalt: bytesToHex(salt),
+            passwordHash: bytesToHex(await hashTemporaryPassword(body.password, salt))
+        };
+        accounts.push(account);
+        localStorage.setItem(storageKeys.temporaryAccounts, JSON.stringify(accounts));
+        sessionStorage.setItem(storageKeys.temporarySession, account.id);
+        const { passwordSalt, passwordHash, ...publicAccount } = account;
+        return { user: publicAccount };
+    }
+
+    if (endpoint === "/api/login" && method === "POST") {
+        const email = String(body.email || "").trim().toLowerCase();
+        const account = temporaryAccounts().find(item => item.email === email);
+        const salt = account ? hexToBytes(account.passwordSalt) : null;
+        const expected = account ? hexToBytes(account.passwordHash) : null;
+        if (!account || !salt || !expected || typeof body.password !== "string") {
+            throw new Error("Email atau kata sandi salah.");
+        }
+        const actual = await hashTemporaryPassword(body.password, salt);
+        let difference = actual.length ^ expected.length;
+        for (let index = 0; index < Math.min(actual.length, expected.length); index += 1) {
+            difference |= actual[index] ^ expected[index];
+        }
+        if (difference !== 0) throw new Error("Email atau kata sandi salah.");
+        sessionStorage.setItem(storageKeys.temporarySession, account.id);
+        const { passwordSalt, passwordHash, ...publicAccount } = account;
+        return { user: publicAccount };
+    }
+
+    if (endpoint === "/api/logout" && method === "POST") {
+        sessionStorage.removeItem(storageKeys.temporarySession);
+        return { ok: true };
+    }
+
+    if (endpoint === "/api/products" && method === "GET") return { products };
+
+    if (endpoint === "/api/orders" && method === "GET") {
+        if (!user) throw new Error("Masuk untuk mengakses pesanan.");
+        const storedOrders = readStoredArray(storageKeys.temporaryOrders, []);
+        return { orders: storedOrders.filter(order => user.role === "supplier"
+            ? order.sellerUserId === user.id
+            : order.buyerUserId === user.id) };
+    }
+
+    if (endpoint === "/api/orders" && method === "POST") {
+        if (!user || user.role !== "buyer") throw new Error("Masuk dengan akun pembeli untuk membuat pesanan.");
+        const product = products.find(item => Number(item.id) === Number(body.productId));
+        const quantity = Number(body.quantity);
+        if (!product) throw new Error("Produk tidak ditemukan.");
+        if (!Number.isFinite(quantity) || quantity <= 0) throw new Error("Jumlah pesanan tidak valid.");
+        if (quantity > Number(product.stock)) throw new Error("Stok produk tidak mencukupi.");
+        const storedOrders = readStoredArray(storageKeys.temporaryOrders, []);
+        storedOrders.unshift({
+            ...body,
+            product: product.name,
+            seller: product.seller,
+            unit: product.unit,
+            price: Number(product.price),
+            total: quantity * Number(product.price),
+            status: "Menunggu pembayaran",
+            paymentStatus: "Belum dibayar",
+            buyer: user.business || user.name,
+            buyerUserId: user.id
+        });
+        localStorage.setItem(storageKeys.temporaryOrders, JSON.stringify(storedOrders));
+        return { ok: true };
+    }
+
+    const temporaryOrderStatusMatch = endpoint.match(/^\/api\/orders\/([^/]+)\/status$/);
+    if (temporaryOrderStatusMatch && method === "PUT") {
+        if (!user) throw new Error("Masuk untuk mengubah status pesanan.");
+        const orderId = decodeURIComponent(temporaryOrderStatusMatch[1]);
+        const nextStatus = body.status;
+        const storedOrders = readStoredArray(storageKeys.temporaryOrders, []);
+        const order = storedOrders.find(item => item.id === orderId && item.buyerUserId === user.id);
+        const validTransition = (order?.status === "Menunggu pembayaran" && nextStatus === "Dibayar")
+            || (order?.status === "Menunggu konfirmasi" && nextStatus === "Dikonfirmasi")
+            || (order?.status === "Dikonfirmasi" && nextStatus === "Selesai");
+        if (!validTransition) throw new Error("Pesanan tidak ditemukan atau statusnya sudah berubah.");
+        if (nextStatus === "Dibayar") {
+            order.status = "Menunggu konfirmasi";
+            order.paymentStatus = "Dibayar";
+        } else {
+            order.status = nextStatus;
+        }
+        localStorage.setItem(storageKeys.temporaryOrders, JSON.stringify(storedOrders));
+        return { ok: true };
+    }
+
+    if (endpoint === "/api/messages" && method === "GET") {
+        if (!user) throw new Error("Masuk untuk mengakses pesan.");
+        const allMessages = readStoredArray(storageKeys.temporaryMessages, []);
+        return { messages: allMessages.filter(message => message.userId === user.id).map(({ text, createdAt }) => ({ text, createdAt })) };
+    }
+
+    if (endpoint === "/api/messages" && method === "POST") {
+        if (!user) throw new Error("Masuk untuk mengakses pesan.");
+        const text = String(body.text || "").trim();
+        if (!text || text.length > 2000) throw new Error("Pesan wajib diisi dan maksimal 2000 karakter.");
+        const allMessages = readStoredArray(storageKeys.temporaryMessages, []);
+        const message = { userId: user.id, text, createdAt: new Date().toISOString() };
+        allMessages.push(message);
+        localStorage.setItem(storageKeys.temporaryMessages, JSON.stringify(allMessages));
+        return { message: { text, createdAt: message.createdAt } };
+    }
+
+    throw new Error("Fitur ini belum tersedia dalam mode sementara.");
+}
 
 async function getSupabaseClient() {
     const url = String(window.__AGRIMATCH_SUPABASE_URL__ || "").trim();
@@ -1054,6 +1241,7 @@ async function supabaseApiRequest(endpoint, options) {
         return { orders: data.map(order => ({
             ...order,
             productId: order.product_id,
+            paymentStatus: order.payment_status,
             quantity: Number(order.quantity),
             price: Number(order.price),
             total: Number(order.total)
@@ -1086,7 +1274,8 @@ async function supabaseApiRequest(endpoint, options) {
             unit: product.unit,
             price: Number(product.price),
             total: quantity * Number(product.price),
-            status: "Menunggu konfirmasi",
+            status: "Menunggu pembayaran",
+            payment_status: "Belum dibayar",
             date: body.date,
             buyer: profile.business || profile.name,
             buyer_user_id: profile.id,
@@ -1101,7 +1290,7 @@ async function supabaseApiRequest(endpoint, options) {
         const profile = await getSupabaseAccount(client);
         if (!profile) throw new Error("Masuk untuk mengubah status pesanan.");
         const allowed = (profile.role === "supplier" && body.status === "Dikonfirmasi")
-            || (profile.role === "buyer" && body.status === "Selesai");
+            || (profile.role === "buyer" && ["Dibayar", "Selesai"].includes(body.status));
         if (!allowed) throw new Error("Peran akun ini tidak dapat melakukan perubahan status tersebut.");
         const { data, error } = await client.rpc("transition_order_status", {
             p_order_id: decodeURIComponent(orderMatch[1]),
@@ -1144,9 +1333,7 @@ async function apiRequest(endpoint, options = {}) {
         if (!supabaseUrl || !supabaseKey) throw new Error("Konfigurasi database AgriMatch belum lengkap.");
         return supabaseApiRequest(endpoint, options);
     }
-    if (window.location.hostname.endsWith(".github.io")) {
-        throw new Error("Database AgriMatch belum dikonfigurasi. Hubungi administrator situs.");
-    }
+    if (isTemporaryMode) return temporaryApiRequest(endpoint, options);
 
     const apiBase = String(window.__AGRIMATCH_API_BASE__ || "").replace(/\/$/, "");
     let response;
@@ -1285,14 +1472,23 @@ function renderDashboard() {
 }
 
 function renderOrders() {
-    const statusMap = { pending: "Menunggu konfirmasi", confirmed: "Dikonfirmasi", completed: "Selesai" };
+    const statusMap = {
+        payment: "Menunggu pembayaran",
+        pending: "Menunggu konfirmasi",
+        confirmed: "Dikonfirmasi",
+        completed: "Selesai"
+    };
     const visibleOrders = currentOrderFilter === "all" ? orders : orders.filter(order => order.status === statusMap[currentOrderFilter]);
     const supplierView = currentUser && currentUser.role === "supplier";
     document.getElementById("order-list").innerHTML = visibleOrders.length ? visibleOrders.map(order => {
         const status = order.status;
-        const actions = status === "Menunggu konfirmasi" && supplierView
-            ? `<button class="button button-small" type="button" data-order-action="confirm" data-order-id="${escapeHtml(order.id)}">Konfirmasi pesanan</button>`
-            : status === "Dikonfirmasi" && !supplierView
+        const actions = status === "Menunggu pembayaran" && !supplierView
+            ? `<button class="button button-small" type="button" data-order-action="pay" data-order-id="${escapeHtml(order.id)}">Bayar pesanan</button>`
+            : status === "Menunggu pembayaran"
+                ? `<span class="tag">Menunggu pembayaran pembeli</span>`
+                : status === "Menunggu konfirmasi" && (supplierView || isTemporaryMode)
+                    ? `<button class="button button-small" type="button" data-order-action="confirm" data-order-id="${escapeHtml(order.id)}">Konfirmasi pesanan</button>`
+                    : status === "Dikonfirmasi" && (!supplierView || isTemporaryMode)
                 ? `<button class="button button-small" type="button" data-order-action="complete" data-order-id="${escapeHtml(order.id)}">Tandai diterima & selesai</button><button class="button button-small button-soft" type="button" data-order-action="report" data-order-id="${escapeHtml(order.id)}">Laporkan masalah</button>`
                 : status === "Selesai" && !supplierView
                     ? `<span class="text-link">Transaksi selesai</span><button class="button button-small" type="button" data-order-action="reorder" data-order-id="${escapeHtml(order.id)}">Pesan ulang →</button>`
@@ -1301,19 +1497,30 @@ function renderOrders() {
                         : status === "Dikonfirmasi"
                             ? `<span class="tag">Menunggu pembeli menerima pesanan</span>`
                             : `<span class="tag">Selesai</span>`;
-        const statusHelp = status === "Menunggu konfirmasi"
-            ? "Pemasok perlu mengonfirmasi ketersediaan sebelum pesanan diproses."
+        const statusHelp = status === "Menunggu pembayaran"
+            ? "Bayar pesanan untuk melanjutkan; website tidak menagih uang asli."
+            : status === "Menunggu konfirmasi"
+            ? isTemporaryMode ? "Mode demo: konfirmasi pemasok untuk melanjutkan." : "Pemasok perlu mengonfirmasi ketersediaan sebelum pesanan diproses."
             : status === "Dikonfirmasi"
-                ? supplierView ? "Pemasok telah mengonfirmasi; menunggu pembeli menerima barang." : "Tandai selesai setelah barang diterima."
-                : "Pesanan telah selesai. Pembayaran dan pengiriman disepakati langsung.";
+                ? isTemporaryMode ? "Mode demo: tandai selesai setelah pesanan diterima." : supplierView ? "Pemasok telah mengonfirmasi; menunggu pembeli menerima barang." : "Tandai selesai setelah barang diterima."
+                : isTemporaryMode ? "Pesanan selesai; website tidak menagih uang asli dan pengiriman tidak diproses." : "Pesanan telah selesai. Pembayaran dan pengiriman disepakati langsung.";
         return `<article class="buyer-order">
             <div class="order-meta"><span>${escapeHtml(order.id)} · ${escapeHtml(order.date)}</span><span class="text-link">${escapeHtml(status)}</span></div>
             <h3>${escapeHtml(order.product)} · ${Number(order.quantity)} ${escapeHtml(order.unit)}</h3>
             <p>${escapeHtml(order.seller)} · ${Number(order.quantity)} ${escapeHtml(order.unit)} × ${formatRupiah(order.price)}</p>
+            ${order.paymentStatus && order.paymentStatus !== "Tidak tercatat" ? `<p>Pembayaran: ${escapeHtml(String(order.paymentStatus).replace(/\s*\(simulasi\)/i, ""))}</p>` : ""}
             <div class="order-status-row"><span class="muted">${escapeHtml(statusHelp)} Kebutuhan: ${escapeHtml(order.date)}.</span><strong class="order-total-price">${formatRupiah(order.total)}</strong></div>
             <div class="order-actions-inline">${actions}</div>
         </article>`;
     }).join("") : `<div class="panel muted">Belum ada pesanan pada status ini.</div>`;
+}
+
+function setOrderFilter(filter) {
+    currentOrderFilter = filter;
+    document.querySelectorAll("[data-order-filter]").forEach(button => {
+        button.classList.toggle("active", button.dataset.orderFilter === filter);
+    });
+    renderOrders();
 }
 
 function renderMessages() {
@@ -1368,16 +1575,20 @@ function openProduct(id, updateHash = true) {
     quantity.max = currentProduct.stock;
     quantity.value = Math.min(20, currentProduct.stock);
     const orderButton = document.getElementById("order-form").querySelector("button[type='submit']");
-    const hasSupplierAccount = Boolean(currentProduct.sellerUserId || currentProduct.seller_user_id);
+    const hasSupplierAccount = Boolean(currentProduct.sellerUserId || currentProduct.seller_user_id || isTemporaryMode);
     orderButton.disabled = currentProduct.stock < 1 || !hasSupplierAccount;
-    document.getElementById("order-help").textContent = !hasSupplierAccount
+    document.getElementById("order-help").textContent = isTemporaryMode
+        ? "Pesanan demo hanya tersimpan di browser ini. Website tidak menagih uang asli."
+        : !hasSupplierAccount
         ? "Produk contoh ini belum terhubung ke akun pemasok aktif, jadi belum dapat dipesan. Pilih produk dari pemasok terdaftar."
         : currentProduct.stock < 1
             ? "Stok sedang habis dan belum dapat dipesan."
-            : "Pembayaran & pengiriman disepakati langsung dengan pemasok.";
+            : "Pembayaran tahap demo tidak menagih uang asli; pengiriman tetap disepakati dengan pemasok.";
     const dateInput = document.getElementById("order-date");
     dateInput.min = todayLocal();
-    dateInput.value = currentProduct.availableOn || dateAfter(7);
+    dateInput.value = currentProduct.availableOn && currentProduct.availableOn >= todayLocal()
+        ? currentProduct.availableOn
+        : dateAfter(7);
     updateOrderTotal();
     document.getElementById("related-products").innerHTML = products.filter(product => product.id !== currentProduct.id).slice(0, 3).map(product => `
         <button class="related-card" type="button" data-product="${Number(product.id)}">
@@ -1428,23 +1639,27 @@ document.addEventListener("click", event => {
 
     const orderFilter = event.target.closest("[data-order-filter]");
     if (orderFilter) {
-        currentOrderFilter = orderFilter.dataset.orderFilter;
-        document.querySelectorAll("[data-order-filter]").forEach(button => button.classList.toggle("active", button === orderFilter));
-        renderOrders();
+        setOrderFilter(orderFilter.dataset.orderFilter);
         return;
     }
 
     const orderAction = event.target.closest("[data-order-action]");
     if (orderAction) {
         const order = orders.find(item => String(item.id) === orderAction.dataset.orderId);
-        if (["confirm", "complete"].includes(orderAction.dataset.orderAction) && order) {
-            const nextStatus = orderAction.dataset.orderAction === "confirm" ? "Dikonfirmasi" : "Selesai";
+        if (["pay", "confirm", "complete"].includes(orderAction.dataset.orderAction) && order) {
+            const action = orderAction.dataset.orderAction;
+            const nextStatus = action === "pay" ? "Dibayar" : action === "confirm" ? "Dikonfirmasi" : "Selesai";
             orderAction.disabled = true;
             apiRequest(`/api/orders/${encodeURIComponent(order.id)}/status`, {
                 method: "PUT",
                 body: JSON.stringify({ status: nextStatus })
             }).then(() => {
-                order.status = nextStatus;
+                if (action === "pay") {
+                    order.status = "Menunggu konfirmasi";
+                    order.paymentStatus = "Dibayar";
+                } else {
+                    order.status = nextStatus;
+                }
                 if (nextStatus === "Dikonfirmasi") {
                     const product = products.find(item => Number(item.id) === Number(order.productId));
                     if (product) product.stock = Math.max(0, Number(product.stock) - Number(order.quantity));
@@ -1452,9 +1667,13 @@ document.addEventListener("click", event => {
                     renderCatalog();
                 }
                 saveState();
-                renderOrders();
+                setOrderFilter(action === "pay" ? "pending" : action === "confirm" ? "confirmed" : "completed");
                 renderDashboard();
-                showToast(nextStatus === "Dikonfirmasi" ? "Pesanan dikonfirmasi. Stok sudah diperbarui." : "Pesanan ditandai selesai.");
+                showToast(action === "pay"
+                    ? "Pembayaran dicatat. Website tidak menagih uang asli."
+                    : isTemporaryMode
+                        ? nextStatus === "Dikonfirmasi" ? "Pesanan dikonfirmasi." : "Pesanan ditandai selesai."
+                        : nextStatus === "Dikonfirmasi" ? "Pesanan dikonfirmasi. Stok sudah diperbarui." : "Pesanan ditandai selesai.");
             }).catch(error => {
                 orderAction.disabled = false;
                 showToast(error.message);
@@ -1541,7 +1760,7 @@ document.getElementById("order-form").addEventListener("submit", event => {
         return;
     }
     const sellerUserId = currentProduct.sellerUserId || currentProduct.seller_user_id;
-    if (!sellerUserId) {
+    if (!sellerUserId && !isTemporaryMode) {
         showToast("Produk contoh belum dapat dipesan. Pilih produk dari pemasok terdaftar.");
         return;
     }
@@ -1560,7 +1779,8 @@ document.getElementById("order-form").addEventListener("submit", event => {
         unit: currentProduct.unit,
         price: currentProduct.price,
         total: quantity * currentProduct.price,
-        status: "Menunggu konfirmasi",
+        status: "Menunggu pembayaran",
+        paymentStatus: "Belum dibayar",
         date: formatDate(form.get("date")),
         buyer: currentUser.business || currentUser.name,
         createdAt: new Date().toISOString()
@@ -1581,9 +1801,9 @@ document.getElementById("order-form").addEventListener("submit", event => {
     }).then(() => {
         orders.unshift(order);
         saveState();
-        renderOrders();
+        setOrderFilter("all");
         renderDashboard();
-        showToast("Permintaan pesanan berhasil dicatat.");
+        showToast("Pesanan berhasil dibuat. Silakan lanjutkan pembayaran.");
         showPage("orders");
     }).catch(error => showToast(error.message));
 });

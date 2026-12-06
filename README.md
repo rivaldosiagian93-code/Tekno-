@@ -6,7 +6,7 @@ Antarmuka statis diterapkan otomatis ke GitHub Pages dari branch `main` melalui 
 
 `https://rivaldosiagian93-code.github.io/Tekno-/`
 
-GitHub Pages menyajikan situs tanpa bergantung pada laptop. Fitur akun, katalog pemasok, pesan, dan pesanan memerlukan konfigurasi database Supabase seperti dijelaskan di bawah; tanpa konfigurasi, hanya antarmuka katalog statis yang tersedia.
+GitHub Pages menyajikan situs tanpa bergantung pada laptop. Jika Supabase belum dikonfigurasi, situs menyediakan mode sementara untuk mencoba daftar, login, dan membuat pesanan demo. Data mode ini hanya tersimpan di browser yang digunakan; pesanan tidak dikirim ke pemasok, akun tidak dibagikan antarperangkat, dan pembayaran tidak diproses.
 
 ## Menjalankan
 
@@ -26,12 +26,13 @@ Tabel akun, sesi, katalog, pesanan, dan pesan dibuat otomatis saat server dimula
 
 - Beranda marketplace responsif dengan kategori, produk unggulan, cara kerja, dan informasi untuk petani.
 - Pencarian dan filter pasokan berdasarkan nama, lokasi, dan kategori.
-- Detail produk serta formulir permintaan pasokan.
+- Detail produk, tombol beli, dan alur status pesanan.
 - Pendaftaran dan login akun pembeli/pemasok tersimpan di PostgreSQL.
+- Tanpa kredensial backend di GitHub Pages, mode sementara memungkinkan akun lokal dan pesanan demo, termasuk simulasi konfirmasi hingga selesai; jangan gunakan mode ini untuk transaksi sungguhan.
 - Katalog dapat dibuka tanpa akun; halaman pesanan memerlukan login dan dasbor memerlukan akun pemasok.
 - Produk, pesanan, dan pesan disimpan di PostgreSQL dan dibagikan antar akun sesuai hak akses.
-- Alur pesanan: pembeli membuat permintaan, pemasok mengonfirmasi, lalu pembeli menandai selesai setelah menerima barang.
-- Pembayaran dan pengiriman disepakati langsung; website belum memproses pembayaran online.
+- Alur pesanan: pembeli membuat pesanan dan mencatat pembayaran simulasi, pemasok mengonfirmasi, lalu pembeli menandai selesai setelah barang diterima.
+- Pembayaran hanya simulasi dan tidak menagih uang asli; pengiriman tetap disepakati dengan pemasok.
 
 UI dan interaksi ada di `app.js`; API akun dan server ada di `server.js`; koneksi, skema, dan operasi database ada di `database.js`. Endpoint `/healthz` juga memeriksa koneksi database.
 
@@ -40,14 +41,14 @@ UI dan interaksi ada di `app.js`; API akun dan server ada di `server.js`; koneks
 Ini jalur yang disarankan jika Render meminta verifikasi kartu. GitHub Pages meng-host antarmuka dan Supabase menyediakan database PostgreSQL, autentikasi, serta API. Paket Free Supabase berbiaya $0 dalam batas kuotanya; proyek dapat dijeda setelah satu minggu tidak aktif, jadi ini bukan jaminan server selalu aktif.
 
 1. Buat proyek Supabase pada paket Free.
-2. Buka **SQL Editor** dan jalankan berurutan `supabase/migrations/0001_init.sql` lalu `supabase/migrations/0002_order_status_workflow.sql`. Jika proyek sudah menjalankan migrasi pertama, jalankan hanya migrasi kedua.
+2. Buka **SQL Editor** dan jalankan berurutan `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_order_status_workflow.sql`, dan `supabase/migrations/0003_simulated_payment.sql`. Jika proyek sudah menjalankan dua migrasi pertama, jalankan hanya migrasi ketiga.
 3. Dari **Project Settings → API**, salin Project URL dan publishable/anon key.
 4. Di GitHub, buka **Settings → Secrets and variables → Actions**, lalu buat repository secrets `AGRIMATCH_SUPABASE_URL` dan `AGRIMATCH_SUPABASE_ANON_KEY`.
-5. Jalankan workflow **Deploy AgriMatch to GitHub Pages** dari **Actions** (atau push commit baru). Setelah berhasil, akun dan pesanan tersedia di URL GitHub Pages di atas.
+5. Jalankan workflow **Deploy AgriMatch to GitHub Pages** dari **Actions** (atau push commit baru). Setelah berhasil, akun dan pesanan tersimpan di Supabase di URL GitHub Pages di atas. Jika secrets belum diatur, mode sementara akan aktif dan data hanya tersimpan di browser.
 
 Key yang dipakai browser adalah publishable/anon key dan memang akan terlihat oleh pengunjung situs. Kebijakan Row Level Security membatasi akses. Jangan pernah memakai atau mengunggah `service_role` key. Jangan kirim password atau key privat lewat chat.
 
-Alur transaksi: pembeli membuat pesanan, pemasok mengonfirmasi (stok dikurangi), lalu pembeli menandai selesai setelah menerima barang. Pembayaran dan pengiriman disepakati langsung dengan pemasok; tidak ada pemrosesan pembayaran online. Produk demo tidak dapat dipesan—pemasok perlu membuat akun dan menerbitkan produk terlebih dahulu.
+Alur transaksi backend: pembeli membuat pesanan, menandai pembayaran simulasi, pemasok mengonfirmasi (stok dikurangi), lalu pembeli menandai selesai setelah menerima barang. Pembayaran tidak menagih uang asli dan bukan integrasi Midtrans; pengiriman disepakati langsung dengan pemasok. Produk demo bisa digunakan untuk mencoba alur dalam mode sementara saja; pesanan nyata memerlukan produk dari akun pemasok aktif dan konfigurasi Supabase atau PostgreSQL.
 
 ## Alternatif: Render Blueprint
 

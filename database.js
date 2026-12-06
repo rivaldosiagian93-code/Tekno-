@@ -71,6 +71,7 @@ async function initializeDatabase() {
             price NUMERIC NOT NULL,
             total NUMERIC NOT NULL,
             status TEXT NOT NULL,
+            payment_status TEXT NOT NULL DEFAULT 'Belum dibayar',
             date TEXT NOT NULL,
             buyer TEXT NOT NULL,
             buyer_user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -78,6 +79,8 @@ async function initializeDatabase() {
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
     `);
+    await pool.query("ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'Tidak tercatat'");
+    await pool.query("UPDATE orders SET payment_status='Dibayar' WHERE payment_status='Dibayar (simulasi)'");
     await pool.query(`
         CREATE TABLE IF NOT EXISTS messages (
             id BIGSERIAL PRIMARY KEY,
@@ -229,6 +232,7 @@ async function listOrders(user) {
         price: Number(row.price),
         total: Number(row.total),
         status: row.status,
+        paymentStatus: row.payment_status,
         date: row.date,
         buyer: row.buyer
     }));
@@ -260,10 +264,10 @@ async function createOrder({ id, productId, quantity, date, buyer, buyerUserId, 
         const price = Number(product.price);
         await client.query(
             `INSERT INTO orders
-             (id, product_id, product, seller, quantity, unit, price, total, status, date, buyer, buyer_user_id, seller_user_id)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+             (id, product_id, product, seller, quantity, unit, price, total, status, payment_status, date, buyer, buyer_user_id, seller_user_id)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
             [id, product.id, product.name, product.seller, quantity, product.unit, price,
-                quantity * price, "Menunggu konfirmasi", date, buyer, buyerUserId, product.seller_user_id]
+                quantity * price, "Menunggu pembayaran", "Belum dibayar", date, buyer, buyerUserId, product.seller_user_id]
         );
         await client.query("COMMIT");
     } catch (error) {
@@ -285,9 +289,20 @@ async function updateOrderStatus(id, user, status) {
             return false;
         }
 
-        if (user.role === "supplier" && status === "Dikonfirmasi"
+        if (user.role === "buyer" && status === "Dibayar"
+            && String(order.buyer_user_id) === String(user.id)
+            && order.status === "Menunggu pembayaran"
+            && order.payment_status === "Belum dibayar") {
+            await client.query(
+                "UPDATE orders SET status='Menunggu konfirmasi', payment_status='Dibayar' WHERE id=$1",
+                [id]
+            );
+            await client.query("COMMIT");
+            return true;
+        } else if (user.role === "supplier" && status === "Dikonfirmasi"
             && String(order.seller_user_id) === String(user.id)
-            && order.status === "Menunggu konfirmasi") {
+            && order.status === "Menunggu konfirmasi"
+            && order.payment_status !== "Belum dibayar") {
             const stockResult = await client.query(
                 "UPDATE products SET stock=stock-$2 WHERE id=$1 AND stock >= $2 RETURNING id",
                 [order.product_id, order.quantity]
@@ -297,7 +312,8 @@ async function updateOrderStatus(id, user, status) {
             }
         } else if (user.role !== "buyer" || status !== "Selesai"
             || String(order.buyer_user_id) !== String(user.id)
-            || order.status !== "Dikonfirmasi") {
+            || order.status !== "Dikonfirmasi"
+            || order.payment_status === "Belum dibayar") {
             await client.query("ROLLBACK");
             return false;
         }
