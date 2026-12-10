@@ -463,11 +463,18 @@ const css = `
     .landing-category:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
     .landing-category-icon { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; border-radius: 10px; background: var(--green-50); font-size: 20px; }
     .landing-category-arrow { margin-left: auto; color: var(--green-700); }
-    .landing-featured { background: #fbfcf9; }
-    .landing-featured .section-heading { align-items: end; }
-    .landing-featured .product-card { overflow: hidden; border: 1px solid var(--line); }
-    .landing-featured .product-info { padding: 11px; }
-    .landing-featured .product-photo { height: 150px; }
+    .landing-featured { padding: 46px 0 48px; background: #f8faf5; }
+    .landing-featured .section-heading { align-items: end; margin-bottom: 16px; }
+    .landing-featured .section-heading h2 { font-family: Georgia, "Times New Roman", serif; }
+    .landing-featured .product-grid { gap: 16px; }
+    .landing-featured .product-card { overflow: hidden; border: 1px solid #dfe7dc; border-radius: 9px; background: #fff; box-shadow: 0 2px 7px rgba(28, 52, 35, .025); }
+    .landing-featured .product-card:hover { transform: none; box-shadow: 0 4px 12px rgba(28, 52, 35, .08); }
+    .landing-featured .product-photo { width: calc(100% - 18px); height: 180px; margin: 9px 9px 0; border-radius: 7px; object-fit: cover; }
+    .landing-featured .product-info { padding: 10px 10px 11px; }
+    .landing-featured .product-info h3 { margin: 0 0 3px; font-size: 13px; }
+    .landing-featured .product-price { font-size: 14px; }
+    .landing-featured .product-meta { justify-content: flex-start; margin: 6px 0 8px; color: #7a877e; font-size: 9.5px; }
+    .landing-featured .product-info .button { min-height: 38px; margin-top: 8px; color: var(--green-800); background: #fff; border: 1px solid #dae4d6; border-radius: 6px; font-size: 10.5px; }
     .landing-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
     .landing-step { padding: 21px; border: 1px solid var(--line); border-radius: 12px; background: white; }
     .landing-step-number { display: grid; width: 38px; height: 38px; place-items: center; margin-bottom: 15px; border-radius: 50%; color: white; background: var(--green-700); font-weight: 800; }
