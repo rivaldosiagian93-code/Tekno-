@@ -1,12 +1,45 @@
 # AgriMatch
 
-## GitHub Pages
+AgriMatch adalah marketplace digital hasil bumi Kabupaten Toba yang menghubungkan petani atau pemasok dengan pembeli, rumah makan, katering, dan UMKM kuliner.
 
-Antarmuka statis diterapkan otomatis ke GitHub Pages dari branch `main` melalui GitHub Actions. URL publik:
+## Website Publik
 
-`https://rivaldosiagian93-code.github.io/Tekno-/`
+Versi website yang dideploy:
 
-GitHub Pages menyajikan situs tanpa bergantung pada laptop. Jika Supabase belum dikonfigurasi, situs menyediakan mode sementara untuk mencoba daftar, login, dan membuat pesanan demo. Data mode ini hanya tersimpan di browser yang digunakan; pesanan tidak dikirim ke pemasok, akun tidak dibagikan antarperangkat, dan pembayaran tidak diproses.
+- Vercel: `https://agrimatchtekno.vercel.app/`
+- GitHub Pages: `https://rivaldosiagian93-code.github.io/Tekno-/`
+
+Website berbasis Vercel dapat dibuka dari perangkat mana pun tanpa menjalankan laptop pengembang. Semua perubahan yang dipush ke branch deployment Vercel dapat dipublikasikan melalui proses deployment otomatis.
+
+## Pembaruan Terbaru
+
+- Tambahan banner promo pelanggan setia dan kode voucher `LOYAL10`.
+- Tambahan pencarian panen pada bagian hero beranda.
+- Navigasi diperbarui menjadi **Beranda, Katalog, Pengaduan, dan Tentang Kami**.
+- Tambahan tautan **Keranjang** pada header.
+- Tambahan halaman **Keranjang** dan **Pengaduan Pelanggan**.
+- Kategori diperluas menjadi Sayuran, Buah & Buahan, Bumbu & Rempah, Umbi-umbian, Kacang-kacangan, Biji-bijian, Hasil Olahan, dan Lainnya.
+- Bagian cara kerja diperbarui untuk alur daftar, pilih atau keranjang, checkout, serta kuitansi digital.
+- Komisi platform ditampilkan sebagai 5% per pesanan selesai.
+- Tambahan bagian testimoni petani dan pelaku kuliner Toba.
+- Footer diperbarui dengan kontak, kategori, akun, pesanan, dan pengaduan.
+- Empat kartu produk unggulan disusun dalam satu baris pada desktop dengan gambar, harga, stok, lokasi, dan tombol pemasok yang lebih jelas.
+- Judul dan cache asset diperbarui agar browser memuat tampilan terbaru.
+
+## Fitur
+
+- Beranda responsif dengan promo, pencarian, kategori, produk unggulan, cara kerja, testimoni, dan informasi pemasok.
+- Empat produk unggulan pada desktop dan tata letak responsif pada perangkat kecil.
+- Pencarian dan filter katalog berdasarkan nama, lokasi, kategori, harga, jumlah, dan tanggal tersedia.
+- Detail produk, estimasi total pesanan, tombol hubungi pemasok, dan alur status pesanan.
+- Keranjang belanja untuk menyimpan dan melihat produk pilihan.
+- Halaman pengaduan dengan subjek, kategori, isi laporan, dan daftar pengaduan lokal.
+- Pendaftaran dan login akun pembeli/pemasok.
+- Dasbor pemasok untuk menambah atau mengubah produk dan mengelola pesanan.
+- Pesan, riwayat pesanan, pembayaran simulasi, konfirmasi pemasok, dan penyelesaian pesanan.
+- Peringatan mode demo agar pembayaran nyata atau pengiriman tidak tertukar dengan simulasi browser.
+
+Produk, pesanan, akun, dan pesan dapat tersimpan dalam PostgreSQL melalui Node.js atau Supabase sesuai konfigurasi. Tanpa kredensial backend, mode sementara menyimpan akun, pesanan, keranjang, dan pengaduan di browser yang digunakan.
 
 ## Menjalankan
 
@@ -22,19 +55,15 @@ Buka `http://127.0.0.1:8000`.
 
 Tabel akun, sesi, katalog, pesanan, dan pesan dibuat otomatis saat server dimulai. Jangan masukkan connection string ke Git; gunakan environment variable. Form daftar membuat akun pembeli atau pemasok, dan login menggunakan email serta kata sandi. Kata sandi disimpan sebagai hash scrypt, bukan teks biasa; sesi menggunakan cookie HttpOnly dengan masa berlaku tujuh hari.
 
-## Fitur
-
-- Beranda marketplace responsif dengan kategori, produk unggulan, cara kerja, dan informasi untuk petani.
-- Pencarian dan filter pasokan berdasarkan nama, lokasi, dan kategori.
-- Detail produk, tombol beli, dan alur status pesanan.
-- Pendaftaran dan login akun pembeli/pemasok tersimpan di PostgreSQL.
-- Tanpa kredensial backend di GitHub Pages, mode sementara memungkinkan akun lokal dan pesanan demo, termasuk simulasi konfirmasi hingga selesai; jangan gunakan mode ini untuk transaksi sungguhan.
-- Katalog dapat dibuka tanpa akun; halaman pesanan memerlukan login dan dasbor memerlukan akun pemasok.
-- Produk, pesanan, dan pesan disimpan di PostgreSQL dan dibagikan antar akun sesuai hak akses.
-- Alur pesanan: pembeli membuat pesanan dan mencatat pembayaran simulasi, pemasok mengonfirmasi, lalu pembeli menandai selesai setelah barang diterima.
-- Pembayaran hanya simulasi dan tidak menagih uang asli; pengiriman tetap disepakati dengan pemasok.
-
 UI dan interaksi ada di `app.js`; API akun dan server ada di `server.js`; koneksi, skema, dan operasi database ada di `database.js`. Endpoint `/healthz` juga memeriksa koneksi database.
+
+Untuk menjalankan versi statis demo:
+
+```powershell
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+Kemudian buka `http://127.0.0.1:8000/?temporary=1`.
 
 ## Hosting gratis: GitHub Pages dan Supabase
 
