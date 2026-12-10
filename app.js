@@ -282,7 +282,7 @@ const css = `
     .hero-copy { max-width: 460px; padding-left: 18px; }
     .hero h1 { margin-bottom: 10px; font-size: clamp(35px, 4vw, 48px); line-height: 1.26; }
     .hero h1 span { color: inherit; }
-    .hero-copy > p:not(.eyebrow) { max-width: 470px; margin-bottom: Colombis comats a krisharnask25px; color: var(--muted); font-size: 14px; }
+    .hero-copy > p:not(.eyebrow) { max-width: 470px; margin-bottom: 25px; color: var(--muted); font-size: 14px; }
     .hero .eyebrow { font-size: 10px; }
     .hero-image { min-height: 265px; border-radius: 11px; }
     .image-note { right: 12px; bottom: 11px; left: 12px; padding: 11px 13px; }
@@ -492,6 +492,25 @@ const css = `
     .landing-final-cta { padding: 39px 24px; border-radius: 16px; background: #edf3e7; text-align: center; }
     .landing-final-cta h2 { margin: 7px auto 10px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(25px, 3vw, 34px); }
     .landing-final-cta p { max-width: 520px; margin: 0 auto 18px; color: var(--muted); font-size: 12px; }
+    .promo-banner { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 20px; margin: 24px auto 0; padding: 20px 24px; border: 1px solid #aebfa3; border-radius: 12px; background: #fff; }
+    .promo-banner h3 { margin: 7px 0 5px; font-family: Georgia, "Times New Roman", serif; font-size: 18px; }
+    .promo-banner p { margin: 0; color: #68776a; }
+    .promo-label { display: inline-flex; align-items: center; color: var(--green-700); font-size: 12px; font-weight: 700; }
+    .promo-code { min-width: 150px; padding: 12px 14px; border: 1px dashed #9daea1; border-radius: 10px; text-align: right; }
+    .promo-code button { margin-left: 8px; padding: 8px 10px; border: 0; border-radius: 7px; color: white; background: var(--green-800); font-weight: 800; }
+    .landing-search { display: grid; grid-template-columns: 1fr auto; max-width: 500px; margin: 18px 0 6px; border: 1px solid var(--line); border-radius: 8px; background: white; }
+    .landing-search input { min-width: 0; padding: 12px 14px; border: 0; border-radius: 8px 0 0 8px; outline: 0; }
+    .landing-search button { margin: 5px; }
+    .landing-testimonials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .landing-testimonial { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: white; }
+    .landing-testimonial .quote { color: var(--green-700); font-family: Georgia, "Times New Roman", serif; font-size: 30px; }
+    .landing-testimonial p { min-height: 64px; color: #5f6e62; font-size: 12px; }
+    .landing-testimonial strong { display: block; color: var(--ink); font-size: 12px; }
+    .landing-testimonial span { color: var(--muted); font-size: 10px; }
+    .cart-count { display: inline-grid; min-width: 18px; height: 18px; place-items: center; margin-left: 3px; border-radius: 50%; color: white; background: var(--green-800); font-size: 9px; }
+    .complaint-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 20px; }
+    .complaint-panel { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: white; }
+    .complaint-list { display: grid; gap: 10px; }
     @media (max-width: 800px) {
         .hero-grid { gap: 25px; }
         .landing-hero { padding-top: 42px; }
@@ -524,6 +543,9 @@ const css = `
         .landing-category { min-height: 62px; gap: 8px; padding: 9px; font-size: 10px; }
         .landing-category-icon { width: 34px; height: 34px; flex-basis: 34px; font-size: 17px; }
         .landing-steps, .landing-benefits { grid-template-columns: 1fr; gap: 10px; }
+        .landing-testimonials, .complaint-grid { grid-template-columns: 1fr; }
+        .promo-banner { grid-template-columns: 1fr; margin-top: 12px; padding: 16px; }
+        .promo-code { text-align: left; }
         .landing-seller { padding: 22px; }
         .landing-seller h2 { font-size: 29px; }
         .landing-final-cta { padding: 28px 18px; }
@@ -611,9 +633,9 @@ const logoMark = `<svg viewBox="0 0 48 44" aria-hidden="true">
     <circle cx="36" cy="8" r="5" fill="#f2b344"/>
 </svg>`;
 const footerMarkup = `<footer class="site-footer"><div class="shell footer-inner">
-    <div class="footer-about"><span class="footer-brand">AgriMatch</span><small>Petani dan Pelanggan, Lebih Dekat</small><small>Kabupaten Toba, Sumatera Utara</small><span class="footer-copy">© 2026 AgriMatch · Rancangan platform B2B pertanian lokal</span></div>
-    <div class="footer-column"><strong>Jelajahi</strong><a href="#catalog" data-route="catalog">Cari pemasok</a><a href="#register" data-route="register" data-role="supplier">Menjadi pemasok</a></div>
-    <div class="footer-column"><strong>Dukungan</strong><a href="#help" data-anchor="help">Panduan penggunaan</a><a href="#orders" data-route="orders">Bantuan & laporan</a></div>
+    <div class="footer-about"><span class="footer-brand">AgriMatch</span><small>Petani dan Pelanggan, Lebih Dekat</small><small>Balige, Kabupaten Toba, Sumatera Utara</small><small>halo@agrimatch.id · 0812-0000-1111</small><span class="footer-copy">© 2026 AgriMatch · Dari petani lokal untuk bisnis lokal.</span></div>
+    <div class="footer-column"><strong>Jelajahi</strong><a href="#catalog" data-route="catalog">Katalog Produk</a><a href="#cart" data-route="cart">Keranjang</a><a href="#orders" data-route="orders">Pesanan Saya</a><a href="#complaints" data-route="complaints">Pengaduan Pelanggan</a><a href="#about" data-anchor="about">Tentang AgriMatch</a></div>
+    <div class="footer-column"><strong>Akun & Bantuan</strong><a href="#login" data-route="login">Masuk</a><a href="#register" data-route="register" data-role="supplier">Daftar Penjual</a><a href="#register" data-route="register">Daftar Pembeli</a><a href="#help" data-anchor="help">Panduan penggunaan</a></div>
 </div></footer>`;
 app.innerHTML = `
     <header class="site-header">
@@ -624,11 +646,11 @@ app.innerHTML = `
             <nav class="nav-links" id="nav-links" aria-label="Navigasi utama">
                 <a href="#home" data-route="home">Beranda</a>
                 <a href="#catalog" data-route="catalog">Katalog</a>
-                <a href="#how" data-anchor="how">Cara kerja</a>
-                <a href="#about" data-anchor="about">Tentang kami</a>
-                <a href="#orders" data-route="orders">Pesan</a>
+                <a href="#complaints" data-route="complaints">Pengaduan</a>
+                <a href="#about" data-anchor="about">Tentang Kami</a>
             </nav>
             <div class="nav-actions" id="nav-actions">
+                <a class="button button-outline" href="#cart" data-route="cart" aria-label="Keranjang belanja">Keranjang <span class="cart-count" id="cart-count">0</span></a>
                 <div id="guest-actions">
                 <a class="button button-outline" href="#login" data-route="login">Masuk</a>
                 <a class="button" href="#register" data-route="register">Daftar gratis</a>
@@ -640,12 +662,17 @@ app.innerHTML = `
     </header>
     <main>
         <section class="view active" data-view="home">
+            <div class="shell promo-banner">
+                <div><span class="promo-label">✣ Promo Pelanggan Setia</span><h3>Hemat 10% untuk Pemesanan Berulang di AgriMatch</h3><p>Gunakan kode voucher LOYAL10 saat checkout untuk menikmati potongan harga hasil panen segar langsung dari petani Toba.</p><p style="margin-top:8px"><strong>🎁 Bonus:</strong> Gratis ongkir lokal area Toba untuk minimal belanja Rp 50.000.</p></div>
+                <div class="promo-code"><span>◷ Diskon 10% · min. Rp 50.000</span><br><button type="button" id="copy-loyal10">LOYAL10</button></div>
+            </div>
             <section class="landing-hero">
                 <div class="shell landing-hero-grid">
                     <div class="landing-copy">
                         <p class="eyebrow"><span aria-hidden="true">🌱</span> Pasar digital hasil bumi Toba</p>
                         <h1>Hasil panen lokal, <em>peluang usaha</em> lebih besar.</h1>
                         <p>AgriMatch menghubungkan petani dan kelompok tani Toba dengan rumah makan, katering, dan UMKM kuliner. Cari bahan baku segar langsung dari sumbernya, atau pasarkan panen Anda ke pembeli yang tepat.</p>
+                        <form class="landing-search" id="landing-search-form"><input name="query" placeholder="Cari hasil panen di katalog" aria-label="Cari hasil panen di katalog"><button class="button" type="submit">Cari Panen</button></form>
                         <div class="landing-actions">
                             <a class="button" href="#catalog" data-route="catalog">Jelajahi katalog <span aria-hidden="true">→</span></a>
                             <a class="button button-outline" href="#register" data-route="register">Bergabung sekarang</a>
@@ -672,7 +699,7 @@ app.innerHTML = `
                     <a class="landing-category" href="#catalog" data-route="catalog"><span class="landing-category-icon">🥔</span>Umbi-umbian<span class="landing-category-arrow">→</span></a>
                     <a class="landing-category" href="#catalog" data-route="catalog"><span class="landing-category-icon">🥜</span>Kacang-kacangan<span class="landing-category-arrow">→</span></a>
                     <a class="landing-category" href="#catalog" data-route="catalog"><span class="landing-category-icon">🌽</span>Biji-bijian<span class="landing-category-arrow">→</span></a>
-                    <a class
+                    <a class="landing-category" href="#catalog" data-route="catalog"><span class="landing-category-icon">🍶</span>Hasil Olahan<span class="landing-category-arrow">→</span></a>
                     <a class="landing-category" href="#catalog" data-route="catalog"><span class="landing-category-icon">🧺</span>Lainnya<span class="landing-category-arrow">→</span></a>
                 </div>
             </div></section>
@@ -683,20 +710,28 @@ app.innerHTML = `
             <section class="landing-section" id="how"><div class="shell">
                 <div class="landing-section-heading"><p class="eyebrow">Cara kerja</p><h2>Tiga langkah menuju kesepakatan.</h2><p>Dirancang sederhana agar petani dan pembeli sama-sama diuntungkan.</p></div>
                 <div class="landing-steps">
-                    <article class="landing-step"><span class="landing-step-number">1</span><h3>Daftar sebagai pembeli atau penjual</h3><p>Pilih peran yang sesuai dan buat akun gratis untuk memulai.</p></article>
-                    <article class="landing-step"><span class="landing-step-number">2</span><h3>Temukan hasil panen yang cocok</h3><p>Cari produk berdasarkan nama, harga, jumlah stok, dan lokasi pemasok.</p></article>
-                    <article class="landing-step"><span class="landing-step-number">3</span><h3>Hubungi pemasok dan sepakati pesanan</h3><p>Atur pembayaran dan pengiriman langsung bersama penjual.</p></article>
+                    <article class="landing-step"><span class="landing-step-number">1</span><h3>Daftar peran Anda</h3><p>Pilih sebagai Pembeli untuk memesan bahan baku, atau Penjual untuk memasarkan hasil panen Anda.</p></article>
+                    <article class="landing-step"><span class="landing-step-number">2</span><h3>Pilih, masukkan keranjang, checkout</h3><p>Cari produk berdasarkan kategori, lokasi, atau kata kunci. Stok diperbarui penjual secara berkala.</p></article>
+                    <article class="landing-step"><span class="landing-step-number">3</span><h3>Bayar & terima kuitansi digital</h3><p>Pembayaran praktis dengan pelacakan pesanan dan kuitansi digital.</p></article>
                 </div>
             </div></section>
             <section class="landing-section"><div class="shell landing-seller">
                 <div class="landing-seller-grid">
                     <div><p class="eyebrow">Untuk penjual & petani</p><h2>Pasarkan panen Anda langsung ke pembeli.</h2><ul><li>Tampilkan produk dan perbarui stok</li><li>Jangkau UMKM kuliner di sekitar Toba</li><li>Pendaftaran gratis tanpa biaya tersembunyi</li><li>Komisi hanya untuk transaksi selesai</li></ul><div class="landing-actions"><a class="button button-gold" href="#register" data-route="register" data-role="supplier">Buka toko gratis →</a><a class="button button-outline" href="#login" data-route="login">Masuk sebagai penjual</a></div></div>
-                    <div class="landing-seller-card"><span>Komisi platform</span><strong>3% per transaksi selesai</strong><p>Komisi dicatat pada transaksi yang sudah selesai. Pembayaran dan pengiriman disepakati langsung oleh pembeli dan penjual.</p></div>
+                    <div class="landing-seller-card"><span>Komisi platform</span><strong>Hanya 5% per pesanan selesai</strong><p>Tanpa biaya pendaftaran dan tanpa biaya tersembunyi.</p></div>
                 </div>
             </div></section>
             <section class="landing-section" id="about"><div class="shell">
                 <div class="landing-section-heading"><p class="eyebrow">Mengapa AgriMatch?</p><h2>Lebih dekat, lebih transparan.</h2></div>
                 <div class="landing-benefits"><article class="landing-benefit"><strong>🌿 Fokus hasil bumi Toba</strong><p>Temukan pemasok dan komoditas lokal dari wilayah Kabupaten Toba.</p></article><article class="landing-benefit"><strong>🤝 Terhubung langsung</strong><p>Pembeli dan petani dapat membicarakan kebutuhan secara langsung.</p></article><article class="landing-benefit"><strong>💚 Informasi terbuka</strong><p>Lihat harga, jumlah stok, lokasi, dan tanggal ketersediaan produk.</p></article></div>
+            </div></section>
+            <section class="landing-section"><div class="shell">
+                <div class="landing-section-heading"><p class="eyebrow">Cerita mereka</p><h2>Dipercaya petani dan pelaku kuliner Toba.</h2></div>
+                <div class="landing-testimonials">
+                    <article class="landing-testimonial"><span class="quote">“</span><p>Stok cabai dan tomat selalu tersedia di AgriMatch. Pemesanan untuk dapur saya jadi jauh lebih cepat.</p><strong>Bundha Yanti</strong><span>Pemilik Dapoer Bunda</span></article>
+                    <article class="landing-testimonial"><span class="quote">“</span><p>Panen saya bisa langsung dipasarkan ke UMKM tanpa perantara. Komisi platform pun jelas terlihat.</p><strong>Ir. Sitorus</strong><span>Ketua Kelompok Tani Makmur</span></article>
+                    <article class="landing-testimonial"><span class="quote">“</span><p>Hanya satu platform untuk semua bahan baku mingguan. Kuitansi digitalnya juga rapi sekali.</p><strong>Rina Pangaribuan</strong><span>Pemilik Katering Porsea</span></article>
+                </div>
             </div></section>
             <section class="landing-section"><div class="shell landing-final-cta"><p class="eyebrow">Mulai sekarang</p><h2>Hubungkan panen dengan peluang baru.</h2><p>Bergabung sebagai pembeli atau penjual dan mulai jelajahi hasil bumi lokal Toba.</p><a class="button" href="#register" data-route="register">Buat akun gratis →</a></div></section>
             <section class="faq-section" id="help"><div class="shell faq-grid">
@@ -803,6 +838,29 @@ app.innerHTML = `
             </div>
             ${footerMarkup}
         </section>
+        <section class="view" data-view="cart">
+            <div class="shell page-main">
+                <div class="page-top"><p class="eyebrow">Keranjang belanja</p><h1>Produk pilihan Anda.</h1></div>
+                <div class="complaint-panel" id="cart-content"><p class="muted">Keranjang masih kosong. Pilih produk dari katalog untuk mulai berbelanja.</p><a class="button" href="#catalog" data-route="catalog">Lihat katalog</a></div>
+            </div>
+            ${footerMarkup}
+        </section>
+        <section class="view" data-view="complaints">
+            <div class="shell page-main">
+                <div class="page-top"><p class="eyebrow">Pengaduan pelanggan</p><h1>Suara Anda, tertangani.</h1><p>Laporkan kendala produk, harga, pesanan, pembayaran, atau pengiriman.</p></div>
+                <div class="complaint-grid">
+                    <form class="complaint-panel form-stack" id="complaint-form">
+                        <h3>Kirim pengaduan</h3>
+                        <label for="complaint-subject">Subjek</label><input class="field" id="complaint-subject" name="subject" minlength="4" required placeholder="Singkat dan jelas">
+                        <label for="complaint-category">Kategori</label><select class="field" id="complaint-category" name="category"><option>Produk</option><option>Harga</option><option>Pengiriman</option><option>Pesanan</option><option>Pembayaran</option><option>Akun</option><option>Lainnya</option></select>
+                        <label for="complaint-message">Isi pengaduan</label><textarea class="field" id="complaint-message" name="message" minlength="10" required placeholder="Jelaskan detail kendala yang Anda alami"></textarea>
+                        <button class="button" type="submit">Kirim Pengaduan</button>
+                    </form>
+                    <aside class="complaint-panel"><h3 id="complaint-count">Daftar pengaduan saya (0)</h3><div class="complaint-list" id="complaint-list"><p class="muted">Belum ada pengaduan yang diajukan.</p></div></aside>
+                </div>
+            </div>
+            ${footerMarkup}
+        </section>
         <section class="view" data-view="register">
             <div class="shell register-view">
                 <aside class="register-art"><p class="eyebrow">Tumbuh bersama AgriMatch</p><h1>Petani dan pelanggan, lebih dekat.</h1><p>Satu akun untuk membuka peluang kerja sama di Kabupaten Toba.</p><ol><li>Pilih peran & daftarkan akun</li><li>Tunggu konfirmasi dari tim</li><li>Lengkapi profil dan mulai terhubung</li></ol></aside>
@@ -833,6 +891,7 @@ const storageKeys = {
     farmerListings: "agrimatch-farmer-listings-v3",
     orders: "agrimatch-orders-v3",
     messages: "agrimatch-messages-v3",
+    complaints: "agrimatch-complaints-v1",
     temporaryAccounts: "agrimatch-temporary-accounts-v1",
     temporaryOrders: "agrimatch-temporary-orders-v1",
     temporaryMessages: "agrimatch-temporary-messages-v1",
@@ -1401,6 +1460,7 @@ async function loadAccountData() {
         renderDashboard();
         renderOrders();
         renderMessages();
+        renderComplaints();
     } catch (error) {
         console.error("Tidak dapat memuat data akun.", error);
     }
@@ -1530,7 +1590,7 @@ function renderMessages() {
 }
 
 function showPage(page, updateHash = true) {
-    const available = ["home", "catalog", "detail", "orders", "dashboard", "login", "register"];
+    const available = ["home", "catalog", "detail", "orders", "dashboard", "cart", "complaints", "login", "register"];
     let selected = available.includes(page) ? page : "home";
     if (["orders", "dashboard"].includes(selected) && !currentUser) {
         selected = "login";
@@ -1952,6 +2012,63 @@ document.getElementById("login-form").addEventListener("submit", async event => 
     } finally {
         button.disabled = false;
     }
+});
+
+document.getElementById("landing-search-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const query = new FormData(event.currentTarget).get("query");
+    document.getElementById("catalog-product").value = "";
+    showPage("catalog");
+    if (query) {
+        const normalized = String(query).trim().toLocaleLowerCase("id");
+        document.getElementById("catalog-title").textContent = `Hasil pencarian: ${query}`;
+        document.querySelectorAll(".catalog-row").forEach(row => {
+            row.hidden = Boolean(normalized) && !row.textContent.toLocaleLowerCase("id").includes(normalized);
+        });
+    }
+});
+
+document.getElementById("copy-loyal10").addEventListener("click", async event => {
+    try {
+        await navigator.clipboard.writeText("LOYAL10");
+        event.currentTarget.textContent = "Disalin";
+        showToast("Kode LOYAL10 berhasil disalin.");
+    } catch {
+        showToast("Kode voucher: LOYAL10");
+    }
+});
+
+function renderComplaints() {
+    let complaints = [];
+    try {
+        complaints = JSON.parse(localStorage.getItem(storageKeys.complaints) || "[]");
+    } catch {
+        complaints = [];
+    }
+    document.getElementById("complaint-count").textContent = `Daftar pengaduan saya (${complaints.length})`;
+    document.getElementById("complaint-list").innerHTML = complaints.length
+        ? complaints.map(item => `<article class="complaint-panel"><strong>${escapeHtml(item.subject)}</strong><p class="muted">${escapeHtml(item.category)} · ${escapeHtml(item.message)}</p></article>`).join("")
+        : `<p class="muted">Belum ada pengaduan yang diajukan.</p>`;
+}
+
+document.getElementById("complaint-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    let complaints = [];
+    try {
+        complaints = JSON.parse(localStorage.getItem(storageKeys.complaints) || "[]");
+    } catch {
+        complaints = [];
+    }
+    complaints.unshift({
+        subject: String(form.get("subject")),
+        category: String(form.get("category")),
+        message: String(form.get("message"))
+    });
+    localStorage.setItem(storageKeys.complaints, JSON.stringify(complaints));
+    event.currentTarget.reset();
+    renderComplaints();
+    showToast("Pengaduan berhasil dikirim.");
 });
 
 window.addEventListener("popstate", () => {
