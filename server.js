@@ -13,6 +13,7 @@ const {
     createProduct,
     updateProduct,
     listOrders,
+    getAdminOverview,
     createOrder,
     updateOrderStatus,
     listMessages,
@@ -131,6 +132,13 @@ async function handleApi(request, response, pathname) {
 
         if (pathname === "/api/products" && request.method === "GET") {
             sendJson(response, 200, { products: await listProducts() });
+            return true;
+        }
+
+        if (pathname === "/api/admin/overview" && request.method === "GET") {
+            const user = await findSession(getSessionToken(request));
+            if (!user || user.role !== "admin") throw new HttpError(403, "Akses hanya tersedia untuk administrator.");
+            sendJson(response, 200, await getAdminOverview());
             return true;
         }
 

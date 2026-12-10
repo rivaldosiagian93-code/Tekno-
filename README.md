@@ -38,6 +38,7 @@ Website berbasis Vercel dapat dibuka dari perangkat mana pun tanpa menjalankan l
 - Dasbor pemasok untuk menambah atau mengubah produk dan mengelola pesanan.
 - Pesan, riwayat pesanan, pembayaran simulasi, konfirmasi pemasok, dan penyelesaian pesanan.
 - Peringatan mode demo agar pembayaran nyata atau pengiriman tidak tertukar dengan simulasi browser.
+- Area admin baca-saja untuk memantau akun terdaftar, produk, pesanan pembeli/pemasok, dan nilai pesanan selesai.
 
 Produk, pesanan, akun, dan pesan dapat tersimpan dalam PostgreSQL melalui Node.js atau Supabase sesuai konfigurasi. Tanpa kredensial backend, mode sementara menyimpan akun, pesanan, keranjang, dan pengaduan di browser yang digunakan.
 
@@ -70,12 +71,36 @@ Kemudian buka `http://127.0.0.1:8000/?temporary=1`.
 Ini jalur yang disarankan jika Render meminta verifikasi kartu. GitHub Pages meng-host antarmuka dan Supabase menyediakan database PostgreSQL, autentikasi, serta API. Paket Free Supabase berbiaya $0 dalam batas kuotanya; proyek dapat dijeda setelah satu minggu tidak aktif, jadi ini bukan jaminan server selalu aktif.
 
 1. Buat proyek Supabase pada paket Free.
-2. Buka **SQL Editor** dan jalankan berurutan `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_order_status_workflow.sql`, dan `supabase/migrations/0003_simulated_payment.sql`. Jika proyek sudah menjalankan dua migrasi pertama, jalankan hanya migrasi ketiga.
+2. Buka **SQL Editor** dan jalankan berurutan `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_order_status_workflow.sql`, `supabase/migrations/0003_simulated_payment.sql`, dan `supabase/migrations/0004_admin_monitoring.sql`. Untuk proyek yang sudah berjalan, jalankan migrasi yang belum diterapkan.
 3. Dari **Project Settings → API**, salin Project URL dan publishable/anon key.
 4. Di GitHub, buka **Settings → Secrets and variables → Actions**, lalu buat repository secrets `AGRIMATCH_SUPABASE_URL` dan `AGRIMATCH_SUPABASE_ANON_KEY`.
 5. Jalankan workflow **Deploy AgriMatch to GitHub Pages** dari **Actions** (atau push commit baru). Setelah berhasil, akun dan pesanan tersimpan di Supabase di URL GitHub Pages di atas. Jika secrets belum diatur, mode sementara akan aktif dan data hanya tersimpan di browser.
 
 Key yang dipakai browser adalah publishable/anon key dan memang akan terlihat oleh pengunjung situs. Kebijakan Row Level Security membatasi akses. Jangan pernah memakai atau mengunggah `service_role` key. Jangan kirim password atau key privat lewat chat.
+
+### Mengaktifkan akun administrator
+
+Admin tidak dapat dipilih melalui formulir pendaftaran. Buat akun biasa menggunakan email admin yang Anda kuasai, konfirmasikan email melalui Supabase, lalu jalankan promosi satu kali berikut di **Supabase SQL Editor**. Ganti alamat contoh dengan email admin Anda:
+
+```sql
+UPDATE public.profiles AS profile
+SET role = 'admin'
+FROM auth.users AS auth_user
+WHERE profile.id = auth_user.id
+  AND lower(profile.email) = lower('admin@contoh.com')
+  AND auth_user.email_confirmed_at IS NOT NULL;
+```
+
+Pastikan hasil query mengubah tepat satu baris. Setelah itu keluar dan masuk kembali agar sesi memuat peran terbaru. Tautan **Admin** akan muncul di navigasi; panel menampilkan daftar akun beserta perannya, produk, pesanan, pembeli, pemasok, status pembayaran, dan nilai pesanan selesai. Kebijakan Row Level Security membatasi pembacaan data tersebut untuk peran admin. Untuk PostgreSQL Node.js, buat akun biasa lebih dahulu lalu jalankan pada koneksi database tepercaya:
+
+```sql
+UPDATE users
+SET role = 'admin'
+WHERE lower(email) = lower('admin@contoh.com')
+  AND role IN ('buyer', 'supplier');
+```
+
+Jangan menjadikan akun admin sebagai akun publik bersama. Gunakan email pribadi yang sudah diverifikasi, kata sandi unik, dan akses SQL hanya dari dashboard database tepercaya. Mode sementara browser tidak mendukung akun admin atau pemantauan lintas pengguna.
 
 Alur transaksi backend: pembeli membuat pesanan, menandai pembayaran simulasi, pemasok mengonfirmasi (stok dikurangi), lalu pembeli menandai selesai setelah menerima barang. Pembayaran tidak menagih uang asli dan bukan integrasi Midtrans; pengiriman disepakati langsung dengan pemasok. Produk demo bisa digunakan untuk mencoba alur dalam mode sementara saja; pesanan nyata memerlukan produk dari akun pemasok aktif dan konfigurasi Supabase atau PostgreSQL.
 

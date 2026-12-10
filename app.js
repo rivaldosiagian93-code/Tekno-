@@ -518,6 +518,12 @@ const css = `
     .complaint-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 20px; }
     .complaint-panel { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: white; }
     .complaint-list { display: grid; gap: 10px; }
+    .admin-summary { margin: 0 0 22px; color: var(--muted); font-size: 12px; }
+    .admin-section { margin-top: 28px; }
+    .admin-section h2 { margin-bottom: 12px; font-size: 19px; }
+    .admin-table { min-width: 860px; }
+    .admin-badge { display: inline-block; padding: 4px 8px; border-radius: 20px; color: var(--green-800); background: var(--green-50); font-size: 10px; font-weight: 750; text-transform: capitalize; }
+    .admin-error { padding: 14px; border: 1px solid #efc6c6; border-radius: 8px; color: #8d2929; background: #fff7f7; }
     @media (max-width: 800px) {
         .hero-grid { gap: 25px; }
         .landing-hero { padding-top: 42px; }
@@ -655,6 +661,7 @@ app.innerHTML = `
                 <a href="#catalog" data-route="catalog">Katalog</a>
                 <a href="#complaints" data-route="complaints">Pengaduan</a>
                 <a href="#about" data-anchor="about">Tentang Kami</a>
+                <a class="hidden" id="admin-nav-link" href="#admin" data-route="admin">Admin</a>
             </nav>
             <div class="nav-actions" id="nav-actions">
                 <a class="button button-outline" href="#cart" data-route="cart" aria-label="Keranjang belanja">Keranjang <span class="cart-count" id="cart-count">0</span></a>
@@ -842,6 +849,39 @@ app.innerHTML = `
                     <div class="membership-card"><h3>AgriMatch Member · Tumbuh</h3><p>3 transaksi selesai dalam 3 bulan terakhir.<br>3 transaksi lagi menuju level Panen.</p></div>
                 </div>
                 <p class="catalog-note">Contoh data dasbor · Komisi dihitung hanya dari transaksi selesai dan tercatat.</p>
+            </div>
+            ${footerMarkup}
+        </section>
+        <section class="view" data-view="admin">
+            <div class="shell page-main">
+                <div class="dashboard-head">
+                    <div><p class="eyebrow">Area administrator</p><h1>Ringkasan website</h1><p class="admin-summary">Pantau pendaftaran, penjual, pembeli, produk, dan aktivitas pesanan.</p></div>
+                    <button class="button button-outline" id="admin-refresh" type="button">Muat ulang data</button>
+                </div>
+                <div class="dashboard-stats">
+                    <div class="stat-card"><span>Total akun</span><strong id="admin-stat-users">—</strong></div>
+                    <div class="stat-card"><span>Akun pembeli</span><strong id="admin-stat-buyers">—</strong></div>
+                    <div class="stat-card"><span>Akun pemasok</span><strong id="admin-stat-suppliers">—</strong></div>
+                    <div class="stat-card"><span>Produk aktif</span><strong id="admin-stat-products">—</strong></div>
+                    <div class="stat-card"><span>Total pesanan</span><strong id="admin-stat-orders">—</strong></div>
+                    <div class="stat-card"><span>Pesanan selesai</span><strong id="admin-stat-completed">—</strong></div>
+                    <div class="stat-card featured"><span>Nilai pesanan selesai</span><strong id="admin-stat-sales">—</strong></div>
+                </div>
+                <section class="admin-section">
+                    <h2>Akun terdaftar</h2>
+                    <div class="table-wrap"><table class="dashboard-table admin-table">
+                        <thead><tr><th>Nama</th><th>Usaha</th><th>Email</th><th>Telepon</th><th>Peran</th><th>Terdaftar</th></tr></thead>
+                        <tbody id="admin-users-body"><tr><td colspan="6">Memuat akun…</td></tr></tbody>
+                    </table></div>
+                </section>
+                <section class="admin-section">
+                    <h2>Aktivitas pembelian & penjualan</h2>
+                    <div class="table-wrap"><table class="dashboard-table admin-table">
+                        <thead><tr><th>ID / tanggal</th><th>Produk</th><th>Pembeli</th><th>Pemasok</th><th>Jumlah</th><th>Total</th><th>Status pesanan</th><th>Pembayaran</th></tr></thead>
+                        <tbody id="admin-orders-body"><tr><td colspan="8">Memuat pesanan…</td></tr></tbody>
+                    </table></div>
+                </section>
+                <p class="catalog-note">Data akun dan pesanan hanya dapat dilihat oleh administrator yang sudah diverifikasi. Pembayaran yang tampil bukan konfirmasi penagihan uang nyata.</p>
             </div>
             ${footerMarkup}
         </section>
@@ -1231,6 +1271,66 @@ async function supabaseApiRequest(endpoint, options) {
         return { ok: true };
     }
 
+    if (endpoint === "/api/admin/overview" && method === "GET") {
+        const admin = await getSupabaseAccount(client);
+        if (!admin || admin.role !== "admin") throw new Error("Akses hanya tersedia untuk administrator.");
+        const [profileResult, orderResult, productResult] = await Promise.all([
+            client.from("profiles")
+                .select("id, name, business, phone, email, role, created_at")
+                .order("created_at", { ascending: false }),
+            client.from("orders")
+                .select("id, product, seller, quantity, unit, price, total, status, payment_status, date, created_at, buyer, buyer_user_id, seller_user_id")
+                .order("created_at", { ascending: false }),
+            client.from("products").select("id", { count: "exact", head: true })
+        ]);
+        throwSupabaseError(profileResult.error);
+        throwSupabaseError(orderResult.error);
+        throwSupabaseError(productResult.error);
+        const users = profileResult.data.map(profile => ({
+            id: profile.id,
+            name: profile.name,
+            business: profile.business,
+            phone: profile.phone,
+            email: profile.email,
+            role: profile.role,
+            createdAt: profile.created_at
+        }));
+        const usersById = new Map(users.map(user => [user.id, user]));
+        const orders = orderResult.data.map(order => {
+            const buyer = usersById.get(order.buyer_user_id);
+            const seller = usersById.get(order.seller_user_id);
+            return {
+                id: order.id,
+                product: order.product,
+                quantity: Number(order.quantity),
+                unit: order.unit,
+                total: Number(order.total),
+                status: order.status,
+                paymentStatus: order.payment_status,
+                createdAt: order.created_at,
+                buyerName: buyer ? buyer.business || buyer.name : order.buyer,
+                buyerEmail: buyer ? buyer.email : "",
+                sellerName: seller ? seller.business || seller.name : order.seller,
+                sellerEmail: seller ? seller.email : ""
+            };
+        });
+        return {
+            users,
+            orders,
+            stats: {
+                totalUsers: users.length,
+                buyers: users.filter(user => user.role === "buyer").length,
+                suppliers: users.filter(user => user.role === "supplier").length,
+                totalProducts: productResult.count || 0,
+                totalOrders: orders.length,
+                completedOrders: orders.filter(order => order.status === "Selesai").length,
+                completedSales: orders
+                    .filter(order => order.status === "Selesai")
+                    .reduce((sum, order) => sum + order.total, 0)
+            }
+        };
+    }
+
     if (endpoint === "/api/products" && method === "GET") {
         const { data, error } = await client
             .from("products")
@@ -1428,6 +1528,7 @@ async function apiRequest(endpoint, options = {}) {
 function refreshAuthUI() {
     document.getElementById("guest-actions").classList.toggle("hidden", Boolean(currentUser));
     document.getElementById("signed-in-actions").classList.toggle("hidden", !currentUser);
+    document.getElementById("admin-nav-link").classList.toggle("hidden", !currentUser || currentUser.role !== "admin");
     document.getElementById("account-name").textContent = currentUser ? currentUser.business || currentUser.name : "";
     document.getElementById("dashboard-title").textContent = currentUser
         ? `Selamat datang, ${currentUser.business || currentUser.name}.`
@@ -1596,15 +1697,62 @@ function renderMessages() {
     ).join("");
 }
 
+async function renderAdminOverview() {
+    const usersBody = document.getElementById("admin-users-body");
+    const ordersBody = document.getElementById("admin-orders-body");
+    usersBody.innerHTML = `<tr><td colspan="6">Memuat akun…</td></tr>`;
+    ordersBody.innerHTML = `<tr><td colspan="8">Memuat pesanan…</td></tr>`;
+    try {
+        const overview = await apiRequest("/api/admin/overview");
+        const stats = overview.stats;
+        document.getElementById("admin-stat-users").textContent = String(stats.totalUsers);
+        document.getElementById("admin-stat-buyers").textContent = String(stats.buyers);
+        document.getElementById("admin-stat-suppliers").textContent = String(stats.suppliers);
+        document.getElementById("admin-stat-products").textContent = String(stats.totalProducts);
+        document.getElementById("admin-stat-orders").textContent = String(stats.totalOrders);
+        document.getElementById("admin-stat-completed").textContent = String(stats.completedOrders);
+        document.getElementById("admin-stat-sales").textContent = formatRupiah(stats.completedSales);
+        usersBody.innerHTML = overview.users.length
+            ? overview.users.map(user => `<tr>
+                <td>${escapeHtml(user.name)}</td>
+                <td>${escapeHtml(user.business)}</td>
+                <td>${escapeHtml(user.email)}</td>
+                <td>${escapeHtml(user.phone)}</td>
+                <td><span class="admin-badge">${escapeHtml(user.role)}</span></td>
+                <td>${escapeHtml(formatDate(String(user.createdAt || "").slice(0, 10)))}</td>
+            </tr>`).join("")
+            : `<tr><td colspan="6">Belum ada akun terdaftar.</td></tr>`;
+        ordersBody.innerHTML = overview.orders.length
+            ? overview.orders.map(order => `<tr>
+                <td>${escapeHtml(order.id)}<br><small>${escapeHtml(formatDate(String(order.createdAt || "").slice(0, 10)))}</small></td>
+                <td>${escapeHtml(order.product)}</td>
+                <td>${escapeHtml(order.buyerName)}<br><small>${escapeHtml(order.buyerEmail)}</small></td>
+                <td>${escapeHtml(order.sellerName)}<br><small>${escapeHtml(order.sellerEmail)}</small></td>
+                <td>${Number(order.quantity).toLocaleString("id-ID")} ${escapeHtml(order.unit)}</td>
+                <td>${formatRupiah(order.total)}</td>
+                <td><span class="admin-badge">${escapeHtml(order.status)}</span></td>
+                <td>${escapeHtml(order.paymentStatus)}</td>
+            </tr>`).join("")
+            : `<tr><td colspan="8">Belum ada pesanan.</td></tr>`;
+    } catch (error) {
+        console.error("Tidak dapat memuat ringkasan administrator.", error);
+        usersBody.innerHTML = `<tr><td colspan="6" class="admin-error">${escapeHtml(error.message)}</td></tr>`;
+        ordersBody.innerHTML = `<tr><td colspan="8" class="admin-error">Data admin gagal dimuat. Coba muat ulang halaman.</td></tr>`;
+    }
+}
+
 function showPage(page, updateHash = true) {
-    const available = ["home", "catalog", "detail", "orders", "dashboard", "cart", "complaints", "login", "register"];
+    const available = ["home", "catalog", "detail", "orders", "dashboard", "admin", "cart", "complaints", "login", "register"];
     let selected = available.includes(page) ? page : "home";
-    if (["orders", "dashboard"].includes(selected) && !currentUser) {
+    if (["orders", "dashboard", "admin"].includes(selected) && !currentUser) {
         selected = "login";
         showToast("Silakan masuk atau daftar untuk membuka halaman akun.");
     } else if (selected === "dashboard" && currentUser.role !== "supplier") {
         selected = "catalog";
         showToast("Dasbor hanya tersedia untuk akun petani atau pemasok.");
+    } else if (selected === "admin" && currentUser.role !== "admin") {
+        selected = "home";
+        showToast("Area ini hanya tersedia untuk administrator.");
     }
     document.querySelectorAll("[data-view]").forEach(view => view.classList.toggle("active", view.dataset.view === selected));
     document.querySelectorAll(".nav-links [data-route]").forEach(link => {
@@ -1619,6 +1767,7 @@ function showPage(page, updateHash = true) {
     document.getElementById("menu-toggle").textContent = "Menu ☰";
     if (updateHash && location.hash !== `#${selected}`) history.pushState({ page: selected }, "", `#${selected}`);
     window.scrollTo({ top: 0, behavior: "smooth" });
+    if (selected === "admin") renderAdminOverview();
 }
 
 function openProduct(id, updateHash = true) {
@@ -2012,7 +2161,7 @@ document.getElementById("login-form").addEventListener("submit", async event => 
         loadAccountData();
         formElement.reset();
         showToast("Anda berhasil masuk.");
-        showPage(currentUser.role === "supplier" ? "dashboard" : "catalog");
+        showPage(currentUser.role === "admin" ? "admin" : currentUser.role === "supplier" ? "dashboard" : "catalog");
     } catch (error) {
         console.error("Login gagal.", error);
         showToast(error.message);
@@ -2020,6 +2169,8 @@ document.getElementById("login-form").addEventListener("submit", async event => 
         button.disabled = false;
     }
 });
+
+document.getElementById("admin-refresh").addEventListener("click", renderAdminOverview);
 
 document.getElementById("landing-search-form").addEventListener("submit", event => {
     event.preventDefault();
@@ -2132,6 +2283,6 @@ renderMessages();
     refreshAuthUI();
     const initialPage = location.hash.slice(1);
     if (initialPage === "detail") openProduct(currentProduct.id, false);
-    else if (["catalog", "orders", "dashboard", "login", "register"].includes(initialPage)) showPage(initialPage, false);
+    else if (["catalog", "orders", "dashboard", "admin", "cart", "complaints", "login", "register"].includes(initialPage)) showPage(initialPage, false);
     else if (["how", "help"].includes(initialPage)) showAnchor(initialPage);
 })();

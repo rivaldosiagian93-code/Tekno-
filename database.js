@@ -33,6 +33,8 @@ async function initializeDatabase() {
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
     `);
+    await pool.query("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check");
+    await pool.query("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('buyer', 'supplier', 'admin'))");
     await pool.query(`
         CREATE TABLE IF NOT EXISTS sessions (
             token_hash TEXT PRIMARY KEY,
@@ -238,6 +240,73 @@ async function listOrders(user) {
     }));
 }
 
+async function getAdminOverview() {
+    const [userResult, orderResult, productCountResult] = await Promise.all([
+        pool.query(
+            `SELECT id, name, business, phone, email, role, created_at
+             FROM users
+             ORDER BY created_at DESC`
+        ),
+        pool.query(
+            `SELECT orders.id, orders.product, orders.seller, orders.quantity, orders.unit, orders.price, orders.total,
+                    orders.status, orders.payment_status, orders.date, orders.created_at,
+                    buyers.id AS buyer_user_id, buyers.name AS buyer_name, buyers.business AS buyer_business,
+                    buyers.email AS buyer_email,
+                    suppliers.id AS seller_user_id, suppliers.name AS seller_name,
+                    suppliers.business AS seller_business, suppliers.email AS seller_email
+             FROM orders
+             JOIN users AS buyers ON buyers.id = orders.buyer_user_id
+             LEFT JOIN users AS suppliers ON suppliers.id = orders.seller_user_id
+             ORDER BY orders.created_at DESC`
+        ),
+        pool.query("SELECT COUNT(*)::INTEGER AS count FROM products")
+    ]);
+
+    const users = userResult.rows.map(row => ({
+        id: String(row.id),
+        name: row.name,
+        business: row.business,
+        phone: row.phone,
+        email: row.email,
+        role: row.role,
+        createdAt: row.created_at.toISOString()
+    }));
+    const orders = orderResult.rows.map(row => ({
+        id: row.id,
+        product: row.product,
+        quantity: Number(row.quantity),
+        unit: row.unit,
+        price: Number(row.price),
+        total: Number(row.total),
+        status: row.status,
+        paymentStatus: row.payment_status,
+        date: row.date,
+        createdAt: row.created_at.toISOString(),
+        buyerUserId: String(row.buyer_user_id),
+        buyerName: row.buyer_business || row.buyer_name,
+        buyerEmail: row.buyer_email,
+        sellerUserId: row.seller_user_id ? String(row.seller_user_id) : null,
+        sellerName: row.seller_business || row.seller_name || row.seller,
+        sellerEmail: row.seller_email || ""
+    }));
+
+    return {
+        users,
+        orders,
+        stats: {
+            totalUsers: users.length,
+            buyers: users.filter(user => user.role === "buyer").length,
+            suppliers: users.filter(user => user.role === "supplier").length,
+            totalProducts: productCountResult.rows[0].count,
+            totalOrders: orders.length,
+            completedOrders: orders.filter(order => order.status === "Selesai").length,
+            completedSales: orders
+                .filter(order => order.status === "Selesai")
+                .reduce((sum, order) => sum + order.total, 0)
+        }
+    };
+}
+
 function orderError(code, message) {
     const error = new Error(message);
     error.code = code;
@@ -357,6 +426,7 @@ module.exports = {
     createProduct,
     updateProduct,
     listOrders,
+    getAdminOverview,
     createOrder,
     updateOrderStatus,
     listMessages,
