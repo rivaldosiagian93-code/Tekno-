@@ -634,10 +634,7 @@ const hasSupabaseConfig = Boolean(
     || String(window.__AGRIMATCH_SUPABASE_ANON_KEY__ || "").trim()
 );
 const configuredApiBase = String(window.__AGRIMATCH_API_BASE__ || "").replace(/\/$/, "");
-const isTemporaryMode = !hasSupabaseConfig
-    && !configuredApiBase
-    && (window.location.hostname.endsWith(".github.io")
-        || new URLSearchParams(window.location.search).get("temporary") === "1");
+const isTemporaryMode = false;
 const app = document.getElementById("app");
 const logoMark = `<svg viewBox="0 0 48 44" aria-hidden="true">
     <path d="M4 35c10-1 16-6 22-17 2 10 8 15 18 17v4H4z" fill="#287044"/>
@@ -767,7 +764,7 @@ app.innerHTML = `
                 </form>
                 <div class="catalog-heading"><div><h2 id="catalog-title">Pemasok sesuai pencarian</h2><p id="catalog-summary">Kecocokan berdasarkan jenis produk, jumlah, harga, lokasi, dan tanggal tersedia.</p></div><label class="muted" for="catalog-sort" style="font-size:9px">Urutkan: <select id="catalog-sort" class="catalog-sort"><option value="match">Paling sesuai</option><option value="price">Harga terendah</option><option value="stock">Stok terbanyak</option></select></label></div>
                 <div class="catalog-list" id="catalog-list"></div>
-                <p class="catalog-note">Data pemasok dan harga merupakan contoh tampilan.</p>
+                <p class="catalog-note">Data pemasok dan harga berasal dari database marketplace.</p>
             </div>
             ${footerMarkup}
         </section>
@@ -776,7 +773,7 @@ app.innerHTML = `
                 <p class="detail-crumb"><a href="#catalog" data-route="catalog">Cari pemasok</a> / <span id="detail-crumb-name">Cabai keriting merah</span></p>
                 <div class="detail-grid">
                     <div class="detail-visual"><img id="detail-image" class="detail-photo" src="" alt="">
-                        <div class="detail-content"><h3>Tentang hasil panen</h3><p id="detail-description" class="detail-copy"></p><p class="catalog-note">Diperbarui hari ini · Data contoh</p></div>
+                        <div class="detail-content"><h3>Tentang hasil panen</h3><p id="detail-description" class="detail-copy"></p><p class="catalog-note">Data diperbarui langsung oleh pemasok.</p></div>
                     </div>
                     <div class="detail-summary">
                         <p class="eyebrow">Tersedia sesuai kebutuhan Anda</p><h1 id="detail-name"></h1>
@@ -960,7 +957,7 @@ const readStoredArray = (key, fallback) => {
     }
     return fallback;
 };
-let products = readStoredArray(storageKeys.products, productsSeed);
+let products = [];
 let farmerListingIds = readStoredArray(storageKeys.farmerListings, [1, 2, 3]);
 let orders = readStoredArray(storageKeys.orders, sampleOrders);
 let messages = readStoredArray(storageKeys.messages, []);
@@ -1273,7 +1270,7 @@ async function supabaseApiRequest(endpoint, options) {
 
     if (endpoint === "/api/admin/overview" && method === "GET") {
         const admin = await getSupabaseAccount(client);
-        if (!admin || admin.role !== "admin") throw new Error("Akses hanya tersedia untuk administrator.");
+        if (!admin || !["admin", "super_admin"].includes(admin.role)) throw new Error("Akses hanya tersedia untuk administrator.");
         const [profileResult, orderResult, productResult] = await Promise.all([
             client.from("profiles")
                 .select("id, name, business, phone, email, role, created_at")
@@ -1528,7 +1525,7 @@ async function apiRequest(endpoint, options = {}) {
 function refreshAuthUI() {
     document.getElementById("guest-actions").classList.toggle("hidden", Boolean(currentUser));
     document.getElementById("signed-in-actions").classList.toggle("hidden", !currentUser);
-    document.getElementById("admin-nav-link").classList.toggle("hidden", !currentUser || currentUser.role !== "admin");
+    document.getElementById("admin-nav-link").classList.toggle("hidden", !currentUser || !["admin", "super_admin"].includes(currentUser.role));
     document.getElementById("account-name").textContent = currentUser ? currentUser.business || currentUser.name : "";
     document.getElementById("dashboard-title").textContent = currentUser
         ? `Selamat datang, ${currentUser.business || currentUser.name}.`
@@ -1750,7 +1747,7 @@ function showPage(page, updateHash = true) {
     } else if (selected === "dashboard" && currentUser.role !== "supplier") {
         selected = "catalog";
         showToast("Dasbor hanya tersedia untuk akun petani atau pemasok.");
-    } else if (selected === "admin" && currentUser.role !== "admin") {
+    } else if (selected === "admin" && !["admin", "super_admin"].includes(currentUser.role)) {
         selected = "home";
         showToast("Area ini hanya tersedia untuk administrator.");
     }
@@ -1796,7 +1793,7 @@ function openProduct(id, updateHash = true) {
     document.getElementById("order-help").textContent = isTemporaryMode
         ? "Pesanan demo hanya tersimpan di browser ini. Website tidak menagih uang asli."
         : !hasSupplierAccount
-        ? "Produk contoh ini belum terhubung ke akun pemasok aktif, jadi belum dapat dipesan. Pilih produk dari pemasok terdaftar."
+        ? "Produk belum terhubung ke akun pemasok aktif, jadi belum dapat dipesan."
         : currentProduct.stock < 1
             ? "Stok sedang habis dan belum dapat dipesan."
             : "Pembayaran tahap demo tidak menagih uang asli; pengiriman tetap disepakati dengan pemasok.";
@@ -1977,7 +1974,7 @@ document.getElementById("order-form").addEventListener("submit", event => {
     }
     const sellerUserId = currentProduct.sellerUserId || currentProduct.seller_user_id;
     if (!sellerUserId && !isTemporaryMode) {
-        showToast("Produk contoh belum dapat dipesan. Pilih produk dari pemasok terdaftar.");
+        showToast("Produk belum dapat dipesan karena akun pemasok belum aktif.");
         return;
     }
     const form = new FormData(event.currentTarget);
@@ -2161,7 +2158,7 @@ document.getElementById("login-form").addEventListener("submit", async event => 
         loadAccountData();
         formElement.reset();
         showToast("Anda berhasil masuk.");
-        showPage(currentUser.role === "admin" ? "admin" : currentUser.role === "supplier" ? "dashboard" : "catalog");
+        showPage(["admin", "super_admin"].includes(currentUser.role) ? "admin" : currentUser.role === "supplier" ? "dashboard" : "catalog");
     } catch (error) {
         console.error("Login gagal.", error);
         showToast(error.message);
@@ -2281,7 +2278,10 @@ renderMessages();
         }
     }
     refreshAuthUI();
-    const initialPage = location.hash.slice(1);
+    const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
+    let initialPage = location.hash.slice(1);
+    if (pathname === "/admin/login") initialPage = "login";
+    if (pathname === "/admin/dashboard") initialPage = "admin";
     if (initialPage === "detail") openProduct(currentProduct.id, false);
     else if (["catalog", "orders", "dashboard", "admin", "cart", "complaints", "login", "register"].includes(initialPage)) showPage(initialPage, false);
     else if (["how", "help"].includes(initialPage)) showAnchor(initialPage);

@@ -33,8 +33,11 @@ async function initializeDatabase() {
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
     `);
+    await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE");
+    await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE");
+    await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()");
     await pool.query("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check");
-    await pool.query("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('buyer', 'supplier', 'admin'))");
+    await pool.query("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('buyer', 'supplier', 'admin', 'super_admin'))");
     await pool.query(`
         CREATE TABLE IF NOT EXISTS sessions (
             token_hash TEXT PRIMARY KEY,
@@ -91,18 +94,172 @@ async function initializeDatabase() {
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
     `);
-    const productCount = await pool.query("SELECT COUNT(*)::INTEGER AS count FROM products");
-    if (productCount.rows[0].count === 0) {
-        await pool.query(`
-            INSERT INTO products
-            (name, category, location, area, seller, price, stock, unit, available_on, image, description)
-            VALUES
-            ('Cabai keriting merah','Bumbu','Kabupaten Toba','Balige','Kelompok Tani Balige',38000,120,'kg','2026-11-24','https://images.unsplash.com/photo-1588252303782-cb80119abd6d?auto=format&fit=crop&w=850&q=80','Cabai keriting merah segar dari petani Balige.'),
-            ('Bawang merah','Bumbu','Kabupaten Toba','Laguboti','Tani Sejahtera',32000,200,'kg','2026-11-25','https://images.unsplash.com/photo-1508747703725-719777637510?auto=format&fit=crop&w=850&q=80','Bawang merah lokal pilihan.'),
-            ('Tomat segar','Sayuran','Kabupaten Toba','Porsea','Kebun Lestari',12000,150,'kg','2026-11-26','https://images.unsplash.com/photo-1546094096-0df4bcaaa337?auto=format&fit=crop&w=850&q=80','Tomat segar dari kebun lokal.'),
-            ('Sayuran segar','Sayuran','Kabupaten Toba','Siantar Narumonda','Koperasi Tani Narumonda',8000,80,'kg','2026-11-26','https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=850&q=80','Aneka sayuran hijau lokal.')
-        `);
-    }
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS categories (
+            id BIGSERIAL PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE,
+            slug TEXT NOT NULL UNIQUE,
+            active BOOLEAN NOT NULL DEFAULT TRUE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS addresses (
+            id BIGSERIAL PRIMARY KEY,
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            label TEXT NOT NULL,
+            recipient_name TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            province TEXT NOT NULL DEFAULT 'Sumatera Utara',
+            city TEXT NOT NULL DEFAULT 'Kabupaten Toba',
+            address TEXT NOT NULL,
+            postal_code TEXT,
+            is_default BOOLEAN NOT NULL DEFAULT FALSE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS inventory_movements (
+            id BIGSERIAL PRIMARY KEY,
+            product_id BIGINT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+            quantity NUMERIC NOT NULL,
+            movement_type TEXT NOT NULL CHECK (movement_type IN ('in', 'out', 'adjustment', 'sale', 'refund')),
+            reference_type TEXT,
+            reference_id TEXT,
+            note TEXT,
+            created_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS payments (
+            id BIGSERIAL PRIMARY KEY,
+            order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+            provider TEXT NOT NULL DEFAULT 'simulation',
+            provider_reference TEXT,
+            amount NUMERIC NOT NULL CHECK (amount >= 0),
+            status TEXT NOT NULL DEFAULT 'pending',
+            paid_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS shipments (
+            id BIGSERIAL PRIMARY KEY,
+            order_id TEXT NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+            courier TEXT,
+            tracking_number TEXT,
+            recipient_address TEXT,
+            status TEXT NOT NULL DEFAULT 'pending',
+            shipped_at TIMESTAMPTZ,
+            delivered_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS commissions (
+            id BIGSERIAL PRIMARY KEY,
+            order_id TEXT NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+            rate NUMERIC NOT NULL DEFAULT 5,
+            amount NUMERIC NOT NULL CHECK (amount >= 0),
+            status TEXT NOT NULL DEFAULT 'pending',
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS seller_payouts (
+            id BIGSERIAL PRIMARY KEY,
+            seller_user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            amount NUMERIC NOT NULL CHECK (amount >= 0),
+            status TEXT NOT NULL DEFAULT 'pending',
+            payment_reference TEXT,
+            requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            processed_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS reviews (
+            id BIGSERIAL PRIMARY KEY,
+            order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+            product_id BIGINT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+            buyer_user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            seller_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+            rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+            comment TEXT,
+            response TEXT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            UNIQUE (order_id, buyer_user_id)
+        );
+        CREATE TABLE IF NOT EXISTS complaints (
+            id BIGSERIAL PRIMARY KEY,
+            user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+            subject TEXT NOT NULL,
+            category TEXT NOT NULL,
+            description TEXT NOT NULL,
+            order_id TEXT REFERENCES orders(id) ON DELETE SET NULL,
+            status TEXT NOT NULL DEFAULT 'open',
+            resolution TEXT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS wishlists (
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            product_id BIGINT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (user_id, product_id)
+        );
+        CREATE TABLE IF NOT EXISTS vouchers (
+            id BIGSERIAL PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            description TEXT,
+            discount_percent NUMERIC NOT NULL DEFAULT 0 CHECK (discount_percent BETWEEN 0 AND 100),
+            minimum_amount NUMERIC NOT NULL DEFAULT 0,
+            active BOOLEAN NOT NULL DEFAULT TRUE,
+            starts_at TIMESTAMPTZ,
+            expires_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS notifications (
+            id BIGSERIAL PRIMARY KEY,
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            body TEXT NOT NULL,
+            type TEXT NOT NULL DEFAULT 'info',
+            read_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS audit_logs (
+            id BIGSERIAL PRIMARY KEY,
+            actor_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+            action TEXT NOT NULL,
+            entity_type TEXT,
+            entity_id TEXT,
+            metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
+            ip_address TEXT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS website_settings (
+            key TEXT PRIMARY KEY,
+            value JSONB NOT NULL DEFAULT '{}'::JSONB,
+            updated_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+    `);
+    await pool.query(`
+        INSERT INTO categories (name, slug)
+        VALUES
+            ('Sayuran','sayuran'),
+            ('Buah-buahan','buah-buahan'),
+            ('Bumbu & Rempah','bumbu-rempah'),
+            ('Umbi-umbian','umbi-umbian'),
+            ('Kacang-kacangan','kacang-kacangan'),
+            ('Biji-bijian','biji-bijian'),
+            ('Hasil Olahan','hasil-olahan'),
+            ('Lainnya','lainnya')
+        ON CONFLICT (slug) DO NOTHING
+    `);
+    await pool.query(`
+        INSERT INTO vouchers (code, description, discount_percent, minimum_amount)
+        VALUES ('LOYAL10','Diskon pelanggan setia 10 persen',10,50000)
+        ON CONFLICT (code) DO NOTHING
+    `);
+    await bootstrapSuperAdmin();
 }
 
 function publicUser(row) {
@@ -112,7 +269,9 @@ function publicUser(row) {
         business: row.business,
         phone: row.phone,
         email: row.email,
-        role: row.role
+        role: row.role,
+        active: row.active !== false,
+        emailVerified: row.email_verified === true
     };
 }
 
@@ -130,17 +289,98 @@ async function createUser({ name, business, phone, email, password, role }) {
 
 async function verifyUser(email, password) {
     const result = await pool.query(
-        "SELECT id, name, business, phone, email, role, password_hash, password_salt FROM users WHERE email = $1",
+        "SELECT id, name, business, phone, email, role, active, email_verified, password_hash, password_salt FROM users WHERE email = $1",
         [email]
     );
     const row = result.rows[0];
-    if (!row) return null;
+    if (!row || row.active === false) return null;
 
     const salt = Buffer.from(row.password_salt, "hex");
     const expectedHash = Buffer.from(row.password_hash, "hex");
     const actualHash = await scrypt(password, salt, expectedHash.length);
     if (actualHash.length !== expectedHash.length || !timingSafeEqual(actualHash, expectedHash)) return null;
     return publicUser(row);
+}
+
+async function bootstrapSuperAdmin() {
+    const email = String(process.env.SUPER_ADMIN_EMAIL || "").trim().toLowerCase();
+    const password = process.env.SUPER_ADMIN_INITIAL_PASSWORD;
+    if (!email || !password) return null;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12) {
+        throw new Error("Konfigurasi SUPER_ADMIN_EMAIL atau SUPER_ADMIN_INITIAL_PASSWORD tidak valid.");
+    }
+    const existing = await pool.query("SELECT id, role FROM users WHERE email=$1", [email]);
+    if (existing.rows[0]) {
+        const salt = randomBytes(16);
+        const passwordHash = await scrypt(password, salt, 64);
+        await pool.query(
+            `UPDATE users
+             SET role='super_admin', active=TRUE, email_verified=TRUE,
+                 password_hash=$2, password_salt=$3, updated_at=NOW()
+             WHERE id=$1`,
+            [existing.rows[0].id, passwordHash.toString("hex"), salt.toString("hex")]
+        );
+        const updated = await pool.query(
+            "SELECT id, name, business, phone, email, role, active, email_verified FROM users WHERE id=$1",
+            [existing.rows[0].id]
+        );
+        return publicUser(updated.rows[0]);
+    }
+    return createUser({
+        name: "Super Administrator",
+        business: "AgriMatch",
+        phone: "Administrator",
+        email,
+        password,
+        role: "super_admin"
+    });
+}
+
+async function listAdminUsers() {
+    const result = await pool.query(
+        `SELECT id, name, business, phone, email, role, active, email_verified, created_at, updated_at
+         FROM users ORDER BY created_at DESC`
+    );
+    return result.rows.map(row => ({
+        id: String(row.id),
+        name: row.name,
+        business: row.business,
+        phone: row.phone,
+        email: row.email,
+        role: row.role,
+        active: row.active,
+        emailVerified: row.email_verified,
+        createdAt: row.created_at.toISOString(),
+        updatedAt: row.updated_at.toISOString()
+    }));
+}
+
+async function setUserRole(actor, userId, role, active) {
+    if (!actor || !["super_admin", "admin"].includes(actor.role)) return null;
+    if (!["buyer", "supplier", "admin"].includes(role)) {
+        throw new Error("Peran target tidak valid.");
+    }
+    if (actor.role !== "super_admin" && role === "admin") {
+        throw new Error("Hanya super administrator yang dapat mengelola role administrator.");
+    }
+    const target = await pool.query("SELECT id, role FROM users WHERE id=$1", [userId]);
+    if (!target.rows[0]) return null;
+    if (target.rows[0].role === "super_admin" && actor.role !== "super_admin") return null;
+    if (target.rows[0].role === "super_admin" && String(actor.id) === String(userId)) return null;
+    const result = await pool.query(
+        "UPDATE users SET role=$2, active=COALESCE($3, active), updated_at=NOW() WHERE id=$1 RETURNING id, name, business, phone, email, role, active, email_verified, created_at, updated_at",
+        [userId, role, typeof active === "boolean" ? active : null]
+    );
+    return {
+        id: String(result.rows[0].id),
+        name: result.rows[0].name,
+        business: result.rows[0].business,
+        phone: result.rows[0].phone,
+        email: result.rows[0].email,
+        role: result.rows[0].role,
+        active: result.rows[0].active,
+        emailVerified: result.rows[0].email_verified
+    };
 }
 
 const hashToken = token => createHash("sha256").update(token).digest("hex");
@@ -158,9 +398,9 @@ async function createSession(userId) {
 async function findSession(token) {
     if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
     const result = await pool.query(
-        `SELECT users.id, users.name, users.business, users.phone, users.email, users.role
+        `SELECT users.id, users.name, users.business, users.phone, users.email, users.role, users.active, users.email_verified
          FROM sessions JOIN users ON users.id = sessions.user_id
-         WHERE sessions.token_hash = $1 AND sessions.expires_at > NOW()`,
+         WHERE sessions.token_hash = $1 AND sessions.expires_at > NOW() AND users.active = TRUE`,
         [hashToken(token)]
     );
     return result.rows[0] ? publicUser(result.rows[0]) : null;
@@ -417,6 +657,9 @@ async function createMessage(userId, text) {
 module.exports = {
     pool,
     initializeDatabase,
+    bootstrapSuperAdmin,
+    listAdminUsers,
+    setUserRole,
     createUser,
     verifyUser,
     createSession,

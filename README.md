@@ -40,7 +40,7 @@ Website berbasis Vercel dapat dibuka dari perangkat mana pun tanpa menjalankan l
 - Peringatan mode demo agar pembayaran nyata atau pengiriman tidak tertukar dengan simulasi browser.
 - Area admin baca-saja untuk memantau akun terdaftar, produk, pesanan pembeli/pemasok, dan nilai pesanan selesai.
 
-Produk, pesanan, akun, dan pesan dapat tersimpan dalam PostgreSQL melalui Node.js atau Supabase sesuai konfigurasi. Tanpa kredensial backend, mode sementara menyimpan akun, pesanan, keranjang, dan pengaduan di browser yang digunakan.
+Produk, pesanan, akun, dan pesan tersimpan dalam PostgreSQL melalui Node.js atau Supabase sesuai konfigurasi. Lingkungan produksi membutuhkan database aktif dan tidak menggunakan penyimpanan browser sebagai sumber data permanen.
 
 ## Menjalankan
 
@@ -49,10 +49,24 @@ Gunakan Node.js 22 atau lebih baru dan siapkan database PostgreSQL (misalnya Sup
 ```powershell
 npm install
 $env:DATABASE_URL = "postgresql://USER:PASSWORD@HOST:5432/DATABASE?sslmode=require"
+$env:SUPER_ADMIN_EMAIL = "paldoganz776@gmail.com"
+$env:SUPER_ADMIN_INITIAL_PASSWORD = "GANTI_DENGAN_PASSWORD_KUAT"
+$env:BETTER_AUTH_SECRET = "GANTI_DENGAN_SECRET_ACAK"
 npm start
 ```
 
 Buka `http://127.0.0.1:8000`.
+
+Untuk membuat akun Super Administrator pada PostgreSQL yang sudah tersedia:
+
+```powershell
+$env:DATABASE_URL = "postgresql://USER:PASSWORD@HOST:5432/DATABASE"
+$env:SUPER_ADMIN_EMAIL = "paldoganz776@gmail.com"
+$env:SUPER_ADMIN_INITIAL_PASSWORD = "<password-kuat-rahasia>"
+npm run bootstrap:admin
+```
+
+Gunakan password tersebut sebagai rahasia environment variable. Jangan menaruh nilai password ke file `.env`, source code, atau commit Git.
 
 Tabel akun, sesi, katalog, pesanan, dan pesan dibuat otomatis saat server dimulai. Jangan masukkan connection string ke Git; gunakan environment variable. Form daftar membuat akun pembeli atau pemasok, dan login menggunakan email serta kata sandi. Kata sandi disimpan sebagai hash scrypt, bukan teks biasa; sesi menggunakan cookie HttpOnly dengan masa berlaku tujuh hari.
 
@@ -71,10 +85,11 @@ Kemudian buka `http://127.0.0.1:8000/?temporary=1`.
 Ini jalur yang disarankan jika Render meminta verifikasi kartu. GitHub Pages meng-host antarmuka dan Supabase menyediakan database PostgreSQL, autentikasi, serta API. Paket Free Supabase berbiaya $0 dalam batas kuotanya; proyek dapat dijeda setelah satu minggu tidak aktif, jadi ini bukan jaminan server selalu aktif.
 
 1. Buat proyek Supabase pada paket Free.
-2. Buka **SQL Editor** dan jalankan berurutan `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_order_status_workflow.sql`, `supabase/migrations/0003_simulated_payment.sql`, dan `supabase/migrations/0004_admin_monitoring.sql`. Untuk proyek yang sudah berjalan, jalankan migrasi yang belum diterapkan.
+2. Buka **SQL Editor** dan jalankan berurutan `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_order_status_workflow.sql`, `supabase/migrations/0003_simulated_payment.sql`, `supabase/migrations/0004_admin_monitoring.sql`, dan `supabase/migrations/0005_marketplace_enterprise.sql`. Untuk proyek yang sudah berjalan, jalankan migrasi yang belum diterapkan.
 3. Dari **Project Settings → API**, salin Project URL dan publishable/anon key.
 4. Di GitHub, buka **Settings → Secrets and variables → Actions**, lalu buat repository secrets `AGRIMATCH_SUPABASE_URL` dan `AGRIMATCH_SUPABASE_ANON_KEY`.
-5. Jalankan workflow **Deploy AgriMatch to GitHub Pages** dari **Actions** (atau push commit baru). Setelah berhasil, akun dan pesanan tersimpan di Supabase di URL GitHub Pages di atas. Jika secrets belum diatur, mode sementara akan aktif dan data hanya tersimpan di browser.
+5. Jalankan migrasi `0005_marketplace_enterprise.sql` pada proyek Supabase.
+6. Jalankan workflow **Deploy AgriMatch to GitHub Pages** dari **Actions** (atau push commit baru). Setelah berhasil, akun dan pesanan tersimpan di Supabase di URL GitHub Pages di atas.
 
 Key yang dipakai browser adalah publishable/anon key dan memang akan terlihat oleh pengunjung situs. Kebijakan Row Level Security membatasi akses. Jangan pernah memakai atau mengunggah `service_role` key. Jangan kirim password atau key privat lewat chat.
 

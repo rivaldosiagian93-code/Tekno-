@@ -9,6 +9,9 @@ const {
     createSession,
     findSession,
     deleteSession,
+    bootstrapSuperAdmin,
+    listAdminUsers,
+    setUserRole,
     listProducts,
     createProduct,
     updateProduct,
@@ -76,6 +79,14 @@ function requiredText(value, label, maxLength) {
     return normalized;
 }
 
+async function requireAdmin(request, allowedRoles = ["admin", "super_admin"]) {
+    const user = await findSession(getSessionToken(request));
+    if (!user || !allowedRoles.includes(user.role)) {
+        throw new HttpError(403, "Akses hanya tersedia untuk administrator.");
+    }
+    return user;
+}
+
 async function handleApi(request, response, pathname) {
     if (!pathname.startsWith("/api/")) return false;
 
@@ -136,9 +147,26 @@ async function handleApi(request, response, pathname) {
         }
 
         if (pathname === "/api/admin/overview" && request.method === "GET") {
-            const user = await findSession(getSessionToken(request));
-            if (!user || user.role !== "admin") throw new HttpError(403, "Akses hanya tersedia untuk administrator.");
+            await requireAdmin(request);
             sendJson(response, 200, await getAdminOverview());
+            return true;
+        }
+
+        if (pathname === "/api/admin/users" && request.method === "GET") {
+            await requireAdmin(request);
+            sendJson(response, 200, { users: await listAdminUsers() });
+            return true;
+        }
+
+        const adminUserMatch = pathname.match(/^\/api\/admin\/users\/(\d+)$/);
+        if (adminUserMatch && request.method === "PUT") {
+            const actor = await requireAdmin(request);
+            const body = await readJsonBody(request);
+            const role = typeof body.role === "string" ? body.role : null;
+            if (!role) throw new HttpError(400, "Peran pengguna wajib diisi.");
+            const updated = await setUserRole(actor, Number(adminUserMatch[1]), role, body.active);
+            if (!updated) throw new HttpError(404, "Pengguna tidak ditemukan atau tidak dapat diubah.");
+            sendJson(response, 200, { user: updated });
             return true;
         }
 
@@ -277,6 +305,10 @@ async function handleApi(request, response, pathname) {
 }
 
 const server = http.createServer(async (request, response) => {
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    response.setHeader("X-Frame-Options", "DENY");
+    response.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     const allowedOrigin = process.env.FRONTEND_ORIGIN;
     if (allowedOrigin && request.headers.origin === allowedOrigin) {
         response.setHeader("Access-Control-Allow-Origin", allowedOrigin);
@@ -330,6 +362,19 @@ const server = http.createServer(async (request, response) => {
         return;
     }
 
+    if (pathname === "/admin/login" || pathname === "/admin/dashboard") {
+        const document = `<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgriMatch Administrator</title><script src="/app.js" defer></script></head>
+<body><div id="app"></div></body></html>`;
+        response.writeHead(200, {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store"
+        });
+        response.end(request.method === "HEAD" ? undefined : document);
+        return;
+    }
+
     if (pathname === "/" || pathname === "/index") {
         const document = `<!doctype html>
 <html lang="id">
@@ -356,14 +401,21 @@ const server = http.createServer(async (request, response) => {
     response.end("Halaman tidak ditemukan.");
 });
 
-initializeDatabase().then(() => {
-    server.listen(port, host, () => {
-        console.log(`AgriMatch tersedia di http://${host}:${port}`);
+if (process.env.VERCEL) {
+    module.exports = async (request, response) => {
+        await initializeDatabase();
+        server.emit("request", request, response);
+    };
+} else {
+    initializeDatabase().then(() => {
+        server.listen(port, host, () => {
+            console.log(`AgriMatch tersedia di http://${host}:${port}`);
+        });
+    }).catch(error => {
+        console.error("Database AgriMatch tidak dapat disiapkan.", error);
+        process.exit(1);
     });
-}).catch(error => {
-    console.error("Database AgriMatch tidak dapat disiapkan.", error);
-    process.exit(1);
-});
+}
 
 server.on("error", error => {
     console.error("Server tidak dapat dijalankan.", error);
